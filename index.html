@@ -1115,6 +1115,16 @@
             }, `Feedback status updated: ${newStatus}`);
         }
 
+function formatSentTimestamp(date = new Date()) {
+            return date.toLocaleString([], {
+                month: 'short',
+                day: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
         function addCommentToLead(leadId) {
             const input = document.getElementById(`comment-box-${leadId}`);
             const text = input?.value.trim();
@@ -1125,7 +1135,7 @@
 
             const commentObj = {
                 author: appState.client.name,
-                time: 'Just now',
+                time: formatSentTimestamp(),
                 text
             };
             if (!lead.comments) lead.comments = [];
@@ -1145,7 +1155,7 @@
             const lead = {
                 id: 'LD-' + (3090 + idx),
                 scope: 'TODAY',
-                receivedAt: 'Just now',
+                receivedAt: formatSentTimestamp(),
                 transferType: 'Live Warm Transfer',
                 name: `Prospect #${idx}`,
                 phone: '2105550' + String(190 + idx).slice(-3),
@@ -1166,6 +1176,9 @@
                 feedbackStatus: 'Pending Review',
                 comments: []
             };
+
+            return lead;
+        };
 
             appState.leads.unshift(lead);
             c.leadsSentToday += 1;
