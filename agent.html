@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Lead Log — Agent Transfer Desk</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..600,0..1,0" />
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwv0Mvho1IegdbFAmEZcYwwrRVuJzdpelAJjnQrc7QiQjfLgF9n3PaiW3DrbldUGOh74w/exec';
+        const DRIVE_SYNC_KEY = 'hzarts9876/Aa';
+        const AGENT_SESSION_KEY = 'daily_lead_log_agent_session_v1';
+
+        // =========================================================
+        // CONFIGURE AGENT LOGINS HERE (Add/edit your agents)
+        // =========================================================
+        const AGENT_ACCOUNTS = [
+            { id: 'agent1', password: 'Agent@1234', displayName: 'Agent Desk #1' },
+            { id: 'agent2', password: 'Agent@1234', displayName: 'Agent Desk #2' },
+            { id: 'verifier', password: 'Verify@1234', displayName: 'Lead Verifier' }
+        ];
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            850: '#131c31',
+                            900: '#0f172a',
+                            950: '#090e1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .material-symbols-outlined {
+            font-size: 18px;
+            line-height: 1;
+            vertical-align: middle;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- ========================================================= -->
+    <!-- AGENT LOGIN SCREEN (ONLY ENTRY POINT)                     -->
+    <!-- ========================================================= -->
+    <div id="agent-login-screen" class="min-h-screen flex flex-col justify-between bg-gradient-to-br from-navy-950 via-navy-900 to-slate-900 text-white">
+        <header class="border-b border-slate-800/80 bg-navy-950/60 backdrop-blur-xs">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-indigo-950">
+                        <span class="material-symbols-outlined text-[21px]">headset_mic</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-lg tracking-tight text-white">Daily Lead Log</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">Agent Transfer Portal</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400">dailyleadlog.com • Live Lead Submission Desk</p>
+                    </div>
+                </div>
+                <div class="hidden sm:flex items-center gap-2 text-xs text-slate-300">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>TCPA & DNC Scrubber Online</span>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-grow flex items-center justify-center px-4 py-12">
+            <div class="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-fade-in">
+                <div class="px-6 py-5 bg-slate-50 border-b border-slate-200">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600">AGENT WORKSPACE</span>
+                    <h1 class="text-2xl font-extrabold text-slate-900 mt-0.5">Agent Sign In</h1>
+                    <p class="text-xs text-slate-500 mt-1">Sign in with your Agent ID and Password to verify and transfer live leads.</p>
+                </div>
+
+                <form onsubmit="handleAgentLogin(event)" class="p-6 space-y-4">
+                    <div id="agent-login-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 text-xs font-semibold">
+                        Invalid Agent ID or Password.
+                    </div>
+
+                    <div>
+                        <label for="agent-login-id" class="block text-xs font-semibold text-slate-700 mb-1.5">Agent ID</label>
+                        <div class="relative">
+                            <span class="material-symbols-outlined text-slate-400 text-[18px] absolute left-3.5 top-1/2 -translate-y-1/2">badge</span>
+                            <input type="text" id="agent-login-id" required autocomplete="username" placeholder="e.g. agent1" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="agent-login-password" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                        <div class="relative">
+                            <span class="material-symbols-outlined text-slate-400 text-[18px] absolute left-3.5 top-1/2 -translate-y-1/2">lock</span>
+                            <input type="password" id="agent-login-password" required autocomplete="current-password" placeholder="Enter agent password" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-[18px]">login</span>
+                        <span>Sign In to Transfer Desk</span>
+                    </button>
+                </form>
+            </div>
+        </main>
+
+        <footer class="border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
+            © copyright 2026 <span class="text-slate-300 font-semibold">Daily Lead Log</span> (dailyleadlog.com) • Agent Portal
+        </footer>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- AGENT TRANSFER-ONLY WORKSPACE (NO OTHER TABS OR DATA)     -->
+    <!-- ========================================================= -->
+    <div id="agent-workspace" class="hidden min-h-screen flex flex-col">
+
+        <!-- Minimal Header (No Navigation Tabs) -->
+        <header class="sticky top-0 z-40 bg-navy-900 text-white border-b border-slate-800 shadow-lg">
+            <div class="max-w-[1440px] mx-auto px-4 sm:px-6">
+                <div class="flex justify-between items-center h-14">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-indigo-950">
+                            <span class="material-symbols-outlined text-[20px]">verified_user</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">Daily Lead Log</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">Transfer Form Only</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <div class="hidden md:flex items-center gap-1.5 text-xs bg-navy-950/70 px-3 py-1.5 rounded-full border border-slate-800">
+                            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <span class="text-slate-400">Live Sync:</span>
+                            <span id="sync-status-text" class="font-bold text-amber-300">Connecting...</span>
+                        </div>
+
+                        <button type="button" onclick="pullFromDrive(true)" title="Refresh receiving clients" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-white bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition-colors cursor-pointer">
+                            <span class="material-symbols-outlined text-[15px]">sync</span>
+                            <span class="hidden sm:inline">Refresh</span>
+                        </button>
+
+                        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs">
+                            <span class="material-symbols-outlined text-[16px] text-indigo-400">headset_mic</span>
+                            <span id="hdr-agent-name" class="font-semibold text-white">Agent</span>
+                        </div>
+
+                        <button type="button" onclick="handleAgentLogout()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-200 hover:text-white bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/30 transition-all cursor-pointer">
+                            <span class="material-symbols-outlined text-[16px]">logout</span>
+                            <span>Logout</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Transfer Form Workspace -->
+        <main class="flex-grow max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Transfer Lead</h1>
+                    <p class="text-sm text-slate-500 mt-0.5">Verify prospect details, check receiving client availability, and submit the transfer form.</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium shadow-2xs self-start">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    TCPA & DNC Scrubber Online
+                </span>
+            </div>
+
+            <!-- No Clients Warning -->
+            <div id="no-clients-banner" class="hidden rounded-2xl p-4 bg-amber-50 border border-amber-200 text-amber-950 flex items-center gap-3">
+                <span class="material-symbols-outlined text-amber-600 text-[24px]">info</span>
+                <div>
+                    <p class="text-sm font-bold">No active receiving clients available right now</p>
+                    <p class="text-xs text-amber-800">Please ask your supervisor/admin to activate a receiving client or click Refresh.</p>
+                </div>
+            </div>
+
+            <!-- Live Cool-Time / Paused Warning Banner (Read-only for agents — no override button) -->
+            <div id="transfer-agent-alert-banner" class="hidden rounded-2xl p-4 border flex items-center gap-3"></div>
+
+            <!-- Two-Column Transfer Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- LEFT CARD: RECEIVING CLIENT INFO (NO PRICING OR LOGIN DETAILS SHOWN) -->
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-indigo-600 bg-indigo-100 p-1.5 rounded-lg">person_check</span>
+                            <h2 class="font-bold text-slate-900 text-base">Receiving Client Info</h2>
+                        </div>
+                        <span id="agent-card-status-pill" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                            No Client Selected
+                        </span>
+                    </div>
+
+                    <div class="p-5 space-y-4">
+                        <div>
+                            <label for="agent-info-selector" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Select Receiving Client</label>
+                            <select id="agent-info-selector" onchange="handleTargetClientChange(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"></select>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-900 text-white">
+                            <div>
+                                <span class="block text-[10px] uppercase tracking-wider text-slate-400">Daily Cap</span>
+                                <span id="agent-card-cap" class="text-sm font-extrabold text-indigo-300">0 / 0</span>
+                            </div>
+                            <div>
+                                <span class="block text-[10px] uppercase tracking-wider text-slate-400">Cool-Time</span>
+                                <span id="agent-card-cool" class="text-sm font-extrabold text-emerald-400">Ready</span>
+                            </div>
+                            <div class="col-span-2 pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-300">
+                                <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-indigo-400">schedule</span> Active Window:</span>
+                                <span id="agent-card-timings" class="font-semibold text-white">—</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Client Name</span>
+                                <p id="agent-display-name" class="text-sm font-bold text-slate-900 mt-0.5">—</p>
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Licensed States</span>
+                                <div id="agent-display-states" class="flex flex-wrap gap-1.5 mt-1">
+                                    <span class="text-xs text-slate-400">—</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Verifier Rules & Notes</span>
+                            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950">
+                                <div class="flex items-start gap-2">
+                                    <span class="material-symbols-outlined text-amber-600 text-[20px] shrink-0 mt-0.5">info</span>
+                                    <p id="agent-display-notes" class="text-sm font-semibold leading-relaxed">
+                                        Select a receiving client to view eligibility rules.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Approved Zip Codes</span>
+                            <div id="agent-display-zips" class="flex flex-wrap gap-1.5"></div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-rose-600 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-[15px]">block</span>
+                                    DNC Persons
+                                </span>
+                                <span class="text-[11px] text-slate-400">Auto-checked</span>
+                            </div>
+                            <div id="agent-display-dnc" class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN: LEAD INFO + AUTO & HOME INFO -->
+                <div class="lg:col-span-7 space-y-6">
+
+                    <!-- CARD 1: LEAD INFO -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-blue-600 bg-blue-100 p-1.5 rounded-lg">badge</span>
+                                <h2 class="font-bold text-slate-900 text-base">Lead Info</h2>
+                            </div>
+                            <span class="text-xs font-medium text-slate-500">Step 1 of 2</span>
+                        </div>
+
+                        <div class="p-5 space-y-4">
+                            <div>
+                                <label for="lead-phone" class="block text-xs font-semibold text-slate-700 mb-1.5">Phone Number <span class="text-rose-500">*</span></label>
+                                <div class="flex flex-col sm:flex-row gap-2.5">
+                                    <div class="relative flex-grow">
+                                        <input type="tel" id="lead-phone" inputmode="numeric" pattern="[0-9]*" maxlength="15" value="" oninput="this.value = this.value.replace(/\D/g, ''); checkPhoneStatus()" placeholder="e.g. 2106638148" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <button type="button" onclick="checkPhoneStatus(true)" class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer">
+                                            Lookup
+                                        </button>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                        <span id="transfer-history-badge" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                            No transfer found.
+                                        </span>
+                                        <span id="tcpa-badge" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            TCPA: clean
+                                        </span>
+                                    </div>
+                                </div>
+                                <div id="duplicate-lead-alert" class="hidden mt-2.5 rounded-xl border p-3 text-xs"></div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label for="lead-name" class="block text-xs font-semibold text-slate-700">Full Name <span class="text-rose-500">*</span></label>
+                                        <span id="dnc-name-alert" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">DNC MATCH!</span>
+                                    </div>
+                                    <input type="text" id="lead-name" value="" oninput="checkDncName()" placeholder="Enter prospect full name" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                </div>
+
+                                <div>
+                                    <label for="lead-agent-select" class="block text-xs font-semibold text-slate-700 mb-1.5">Receiving Client</label>
+                                    <div class="flex gap-2">
+                                        <select id="lead-agent-select" onchange="handleTargetClientChange(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"></select>
+                                        <button type="button" onclick="pullFromDrive(true)" title="Refresh client status" class="px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer">
+                                            <span class="material-symbols-outlined text-[16px]">refresh</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label for="lead-dob" class="block text-xs font-semibold text-slate-700">Date Of Birth</label>
+                                        <span id="age-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Enter DOB</span>
+                                    </div>
+                                    <input type="text" id="lead-dob" value="" oninput="calculateAge()" placeholder="Ex: 20 jan 2001 or 06/22/1953" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                </div>
+
+                                <div>
+                                    <label for="lead-spouse" class="block text-xs font-semibold text-slate-700 mb-1.5">Spouse</label>
+                                    <select id="lead-spouse" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="No" selected>No</option>
+                                        <option value="Yes">Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div class="sm:col-span-2">
+                                    <label for="lead-address" class="block text-xs font-semibold text-slate-700 mb-1.5">Address <span class="text-rose-500">*</span></label>
+                                    <input type="text" id="lead-address" value="" placeholder="Street, City, State, Zip" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label for="lead-state" class="block text-xs font-semibold text-slate-700">Select State</label>
+                                        <span id="state-match-badge" class="text-[11px] font-semibold text-slate-400">Select Client</span>
+                                    </div>
+                                    <select id="lead-state" onchange="validateStateMatch()" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="TX, Texas" selected>TX, Texas</option>
+                                        <option value="IN, Indiana">IN, Indiana</option>
+                                        <option value="MD, Maryland">MD, Maryland</option>
+                                        <option value="OK, Oklahoma">OK, Oklahoma</option>
+                                        <option value="FL, Florida">FL, Florida</option>
+                                        <option value="CA, California">CA, California</option>
+                                        <option value="OH, Ohio">OH, Ohio</option>
+                                        <option value="GA, Georgia">GA, Georgia</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 2: AUTO & HOME INFO -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-teal-600 bg-teal-100 p-1.5 rounded-lg">directions_car</span>
+                                <h2 class="font-bold text-slate-900 text-base">Auto & Home Info</h2>
+                            </div>
+                            <span class="text-xs font-medium text-slate-500">Step 2 of 2</span>
+                        </div>
+
+                        <div class="p-5 space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div class="sm:col-span-2">
+                                    <label for="auto-carrier" class="block text-xs font-semibold text-slate-700 mb-1.5">Current Auto Carrier</label>
+                                    <input type="text" id="auto-carrier" value="" placeholder="e.g. State Farm - over a year" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                </div>
+                                <div>
+                                    <label for="auto-lapses" class="block text-xs font-semibold text-slate-700 mb-1.5">Any Lapses</label>
+                                    <select id="auto-lapses" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="No" selected>No</option>
+                                        <option value="Yes">Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                                <div class="sm:col-span-2">
+                                    <label for="auto-vehicle" class="block text-xs font-semibold text-slate-700 mb-1.5">Make and Model</label>
+                                    <input type="text" id="auto-vehicle" value="" placeholder="e.g. 2018 Honda CR-V & 2020 Ford F-150" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                </div>
+                                <div>
+                                    <label for="auto-accidents" class="block text-xs font-semibold text-slate-700 mb-1.5">Accidents</label>
+                                    <select id="auto-accidents" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="No" selected>No</option>
+                                        <option value="Yes">Yes</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="auto-tickets" class="block text-xs font-semibold text-slate-700 mb-1.5">Tickets</label>
+                                    <select id="auto-tickets" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="No" selected>No</option>
+                                        <option value="Yes">Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="border-t border-slate-100 my-1"></div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="home-owner" class="block text-xs font-semibold text-slate-700 mb-1.5">Home Owner</label>
+                                    <select id="home-owner" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="Yes" selected>Yes</option>
+                                        <option value="No">No (Renter)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="home-type" class="block text-xs font-semibold text-slate-700 mb-1.5">Home Type</label>
+                                    <select id="home-type" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="Single Family" selected>Single Family</option>
+                                        <option value="Condo">Condo</option>
+                                        <option value="Townhouse">Townhouse</option>
+                                        <option value="Renters">Renters</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="home-carrier" class="block text-xs font-semibold text-slate-700 mb-1.5">Current Home Carrier</label>
+                                    <input type="text" id="home-carrier" value="" placeholder="e.g. Allstate" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                </div>
+                                <div>
+                                    <label for="home-claims" class="block text-xs font-semibold text-slate-700 mb-1.5">Any Claim In Past 3 Years</label>
+                                    <select id="home-claims" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                                        <option value="No" selected>No</option>
+                                        <option value="Yes">Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ACTION BAR -->
+                        <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                                <button type="button" id="btn-submit-transfer" onclick="submitLead('Transferred')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer">
+                                    <span class="material-symbols-outlined text-[17px]">send</span>
+                                    <span>Transfer Lead</span>
+                                </button>
+
+                                <button type="button" onclick="submitLead('Call Back')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer">
+                                    <span class="material-symbols-outlined text-[17px]">phone_callback</span>
+                                    <span>Call Back</span>
+                                </button>
+
+                                <button type="button" onclick="submitLead('Saved')" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer">
+                                    <span class="material-symbols-outlined text-[17px]">save</span>
+                                    <span>Save Lead</span>
+                                </button>
+                            </div>
+
+                            <button type="button" onclick="resetLeadForm()" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm font-semibold transition-all cursor-pointer">
+                                <span class="material-symbols-outlined text-[17px]">restart_alt</span>
+                                <span>Reset Form</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer class="bg-white border-t border-slate-200 mt-auto">
+            <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+                <p>© copyright 2026 <span class="font-semibold text-slate-700">Daily Lead Log</span> - All rights reserved.</p>
+                <span>dailyleadlog.com • Agent Transfer Desk</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: LEAD TRANSFER SUMMARY & CLIPBOARD COPY             -->
+    <!-- ========================================================= -->
+    <div id="summary-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 bg-navy-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    <h3 id="modal-title" class="font-bold text-sm sm:text-base">Lead Transfer Summary</h3>
+                </div>
+                <button onclick="closeSummaryModal()" class="text-slate-400 hover:text-white cursor-pointer">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-xs text-slate-500">Transfer logged! Copy and paste this formatted summary into the handoff channel:</p>
+                <textarea id="modal-summary-text" readonly rows="13" class="w-full rounded-xl bg-slate-50 border border-slate-200 p-3.5 font-mono text-xs text-slate-800 focus:outline-none"></textarea>
+                <div class="flex items-center justify-end gap-2.5">
+                    <button onclick="closeSummaryModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer">Close & Clear Form</button>
+                    <button onclick="copySummaryTextarea()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">content_copy</span>
+                        <span>Copy Summary</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================= -->
+    <!-- AGENT PORTAL SCRIPT (STRICTLY SCOPED TO TRANSFER FORM)    -->
+    <!-- ========================================================= -->
+    <script>
+        let rawDbCache = { clients: [], leads: [], invoices: [] };
+        let selectedClientId = '';
+        let isSyncing = false;
+
+        function getLoggedAgent() {
+            try {
+                const raw = sessionStorage.getItem(AGENT_SESSION_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function setSyncIndicator(status, text) {
+            const dot = document.getElementById('sync-status-dot');
+            const label = document.getElementById('sync-status-text');
+            if (!dot || !label) return;
+            dot.className = 'w-2 h-2 rounded-full';
+            label.className = 'font-bold';
+            if (status === 'live') {
+                dot.classList.add('bg-emerald-400', 'animate-pulse');
+                label.classList.add('text-emerald-400');
+            } else if (status === 'syncing') {
+                dot.classList.add('bg-sky-400', 'animate-ping');
+                label.classList.add('text-sky-300');
+            } else {
+                dot.classList.add('bg-rose-400');
+                label.classList.add('text-rose-300');
+            }
+            label.textContent = text;
+        }
+
+        function updateAuthScreen() {
+            const agent = getLoggedAgent();
+            const loginScreen = document.getElementById('agent-login-screen');
+            const workspace = document.getElementById('agent-workspace');
+
+            if (agent) {
+                loginScreen.classList.add('hidden');
+                workspace.classList.remove('hidden');
+                document.getElementById('hdr-agent-name').textContent = agent.displayName || agent.id;
+            } else {
+                loginScreen.classList.remove('hidden');
+                workspace.classList.add('hidden');
+            }
+        }
+
+        async function handleAgentLogin(e) {
+            e.preventDefault();
+            const enteredId = document.getElementById('agent-login-id').value.trim().toLowerCase();
+            const enteredPass = document.getElementById('agent-login-password').value;
+            const errBox = document.getElementById('agent-login-error');
+
+            const matched = AGENT_ACCOUNTS.find(
+                acc => acc.id.toLowerCase() === enteredId && acc.password === enteredPass
+            );
+
+            if (!matched) {
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            errBox.classList.add('hidden');
+            sessionStorage.setItem(AGENT_SESSION_KEY, JSON.stringify({
+                id: matched.id,
+                displayName: matched.displayName
+            }));
+
+            updateAuthScreen();
+            await pullFromDrive(true);
+        }
+
+        function handleAgentLogout() {
+            sessionStorage.removeItem(AGENT_SESSION_KEY);
+            document.getElementById('agent-login-id').value = '';
+            document.getElementById('agent-login-password').value = '';
+            updateAuthScreen();
+            showToast('Signed out of Agent Transfer Portal.', 'info');
+        }
+
+        async function pullFromDrive(showFeedback = false) {
+            if (!getLoggedAgent() || isSyncing) return;
+            isSyncing = true;
+            if (showFeedback) setSyncIndicator('syncing', 'Syncing...');
+
+            try {
+                const url = `${API_URL}?role=admin&pin=${encodeURIComponent(DRIVE_SYNC_KEY)}&_t=${Date.now()}`;
+                const res = await fetch(url, { method: 'GET' });
+                const data = await res.json();
+
+                if (data && data.ok && data.db) {
+                    rawDbCache = {
+                        clients: Array.isArray(data.db.clients) ? data.db.clients : [],
+                        leads: Array.isArray(data.db.leads) ? data.db.leads : [],
+                        invoices: Array.isArray(data.db.invoices) ? data.db.invoices : []
+                    };
+
+                    if (!rawDbCache.clients.some(c => c.id === selectedClientId)) {
+                        const firstActive = rawDbCache.clients.find(c => c.status === 'Active') || rawDbCache.clients[0];
+                        selectedClientId = firstActive ? firstActive.id : '';
+                    }
+
+                    renderTransferUI();
+                    checkPhoneStatus();
+                    checkDncName();
+                    validateStateMatch();
+                    setSyncIndicator('live', 'Connected');
+                    if (showFeedback) showToast('Synced latest client availability.', 'success');
+                } else {
+                    setSyncIndicator('error', 'Sync Error');
+                }
+            } catch (err) {
+                setSyncIndicator('error', 'Offline');
+                if (showFeedback) showToast('Could not connect to Google Drive.', 'warning');
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        // 1-second cool-down timer display updater
+        setInterval(() => {
+            if (!getLoggedAgent()) return;
+            const client = rawDbCache.clients.find(c => c.id === selectedClientId);
+            if (client && client.status === 'Cool Time' && client.coolDownEndTime) {
+                const rem = formatRemainingSeconds(client.coolDownEndTime);
+                const coolEl = document.getElementById('agent-card-cool');
+                const bannerEl = document.getElementById('transfer-banner-timer');
+                if (coolEl) coolEl.textContent = rem;
+                if (bannerEl) bannerEl.textContent = rem;
+                if (client.coolDownEndTime <= Date.now()) {
+                    pullFromDrive(false);
+                }
+            }
+        }, 1000);
+
+        // Background sync every 7 seconds
+        setInterval(() => {
+            if (!document.hidden && getLoggedAgent()) {
+                pullFromDrive(false);
+            }
+        }, 7000);
+
+        function formatRemainingSeconds(endTime) {
+            if (!endTime) return '00:00';
+            const diff = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+            const mins = Math.floor(diff / 60);
+            const secs = diff % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        function handleTargetClientChange(clientId) {
+            selectedClientId = clientId;
+            document.getElementById('agent-info-selector').value = clientId;
+            document.getElementById('lead-agent-select').value = clientId;
+            renderClientCard();
+            checkDncName();
+            validateStateMatch();
+            checkPhoneStatus();
+        }
+
+        function renderTransferUI() {
+            const infoSelect = document.getElementById('agent-info-selector');
+            const leadSelect = document.getElementById('lead-agent-select');
+            infoSelect.innerHTML = '';
+            leadSelect.innerHTML = '';
+
+            if (rawDbCache.clients.length === 0) {
+                infoSelect.add(new Option('No receiving clients available', ''));
+                leadSelect.add(new Option('No receiving clients available', ''));
+                renderClientCard();
+                return;
+            }
+
+            rawDbCache.clients.forEach(c => {
+                const states = Array.isArray(c.states) ? c.states.join('/') : (c.states || 'No State');
+                const statusTag = c.status === 'Active' ? '🟢 Active' : (c.status === 'Cool Time' ? '🟡 Cool-Time' : '🔴 Paused');
+                const capLabel = c.oneTimeUnlimitedToday ? `${c.leadsSentToday || 0}/∞` : `${c.leadsSentToday || 0}/${c.dailyCap || 0}`;
+                const label = `${c.name}, ${states} [${statusTag} • ${capLabel}]`;
+                infoSelect.add(new Option(label, c.id));
+                leadSelect.add(new Option(label, c.id));
+            });
+
+            infoSelect.value = selectedClientId;
+            leadSelect.value = selectedClientId;
+            renderClientCard();
+        }
+
+        function renderClientCard() {
+            const noClientsBanner = document.getElementById('no-clients-banner');
+            const alertBanner = document.getElementById('transfer-agent-alert-banner');
+            const client = rawDbCache.clients.find(c => c.id === selectedClientId) || null;
+
+            if (!client) {
+                noClientsBanner.classList.remove('hidden');
+                alertBanner.classList.add('hidden');
+                document.getElementById('agent-display-name').textContent = '—';
+                document.getElementById('agent-display-notes').textContent = 'No receiving client selected.';
+                document.getElementById('agent-card-cap').textContent = '0 / 0';
+                document.getElementById('agent-card-cool').textContent = '—';
+                document.getElementById('agent-card-timings').textContent = '—';
+                document.getElementById('agent-card-status-pill').textContent = 'Unavailable';
+                document.getElementById('agent-display-states').innerHTML = '<span class="text-xs text-slate-400">—</span>';
+                document.getElementById('agent-display-zips').innerHTML = '<span class="text-xs text-slate-400">—</span>';
+                document.getElementById('agent-display-dnc').innerHTML = '<span class="text-xs text-slate-400">—</span>';
+                return;
+            }
+
+            noClientsBanner.classList.add('hidden');
+            const states = Array.isArray(client.states) ? client.states : [];
+            const zips = Array.isArray(client.zips) ? client.zips : [];
+            const dnc = Array.isArray(client.dnc) ? client.dnc : [];
+
+            document.getElementById('agent-display-name').textContent = client.name;
+            document.getElementById('agent-display-notes').textContent = client.notes || 'Standard auto/home live transfer rules.';
+            document.getElementById('agent-card-cap').textContent = client.oneTimeUnlimitedToday
+                ? `${client.leadsSentToday || 0} / ∞`
+                : `${client.leadsSentToday || 0} / ${client.dailyCap || 0}`;
+            document.getElementById('agent-card-timings').textContent = client.timings || '09:00 AM - 06:00 PM';
+
+            const pill = document.getElementById('agent-card-status-pill');
+            const coolLabel = document.getElementById('agent-card-cool');
+
+            if (client.status === 'Active') {
+                pill.className = 'text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                pill.textContent = 'Active • Ready';
+                coolLabel.className = 'text-sm font-extrabold text-emerald-400';
+                coolLabel.textContent = 'Ready';
+                alertBanner.classList.add('hidden');
+            } else if (client.status === 'Cool Time') {
+                const rem = formatRemainingSeconds(client.coolDownEndTime);
+                pill.className = 'text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+                pill.textContent = 'Cool-Time';
+                coolLabel.className = 'text-sm font-extrabold text-amber-400 font-mono';
+                coolLabel.textContent = rem;
+
+                alertBanner.className = 'rounded-2xl p-4 border bg-amber-50 border-amber-300 text-amber-950 flex items-center gap-3';
+                alertBanner.innerHTML = `
+                    <span class="material-symbols-outlined text-amber-600 text-[24px]">timer</span>
+                    <div>
+                        <p class="text-sm font-bold">Cool-Time Active for ${escapeHtml(client.name)} — Wait <span id="transfer-banner-timer" class="font-mono underline">${rem}</span> before transferring.</p>
+                        <p class="text-xs text-amber-800">Select another active receiving client or wait for the cool-down timer to finish.</p>
+                    </div>
+                `;
+                alertBanner.classList.remove('hidden');
+            } else {
+                pill.className = 'text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+                pill.textContent = 'Paused';
+                coolLabel.className = 'text-sm font-extrabold text-rose-400';
+                coolLabel.textContent = 'Paused';
+
+                alertBanner.className = 'rounded-2xl p-4 border bg-rose-50 border-rose-300 text-rose-950 flex items-center gap-3';
+                alertBanner.innerHTML = `
+                    <span class="material-symbols-outlined text-rose-600 text-[24px]">pause_circle</span>
+                    <div>
+                        <p class="text-sm font-bold">${escapeHtml(client.name)} is currently PAUSED.</p>
+                        <p class="text-xs text-rose-800">Choose another active receiving client from the dropdown before transferring.</p>
+                    </div>
+                `;
+                alertBanner.classList.remove('hidden');
+            }
+
+            document.getElementById('agent-display-states').innerHTML = states.length
+                ? states.map(st => `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">${escapeHtml(st)}</span>`).join('')
+                : '<span class="text-xs text-slate-400">—</span>';
+
+            document.getElementById('agent-display-zips').innerHTML = zips.length
+                ? zips.map(z => `<span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-slate-100 text-slate-700 border border-slate-200">${escapeHtml(z)}</span>`).join('')
+                : '<span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600">All Approved Zips</span>';
+
+            document.getElementById('agent-display-dnc').innerHTML = dnc.length
+                ? dnc.map(p => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>${escapeHtml(p)}</span>`).join('')
+                : '<span class="text-xs text-slate-500">No restricted persons listed.</span>';
+        }
+
+        function checkPhoneStatus(manualClick = false) {
+            const phoneInput = document.getElementById('lead-phone');
+            const raw = phoneInput.value.replace(/\D/g, '');
+            const historyBadge = document.getElementById('transfer-history-badge');
+            const tcpaBadge = document.getElementById('tcpa-badge');
+            const dupAlert = document.getElementById('duplicate-lead-alert');
+            const selectedClient = rawDbCache.clients.find(c => c.id === selectedClientId);
+
+            const normalizedTarget = raw.length >= 10 ? raw.slice(-10) : raw;
+            const matches = normalizedTarget.length >= 7
+                ? rawDbCache.leads.filter(l => {
+                    const digits = (l.phone || '').replace(/\D/g, '');
+                    const norm = digits.length >= 10 ? digits.slice(-10) : digits;
+                    return norm === normalizedTarget;
+                })
+                : [];
+
+            if (matches.length > 0) {
+                const latest = matches[0];
+                const sameClient = selectedClient
+                    ? matches.find(m => m.agentId === selectedClient.id || m.agentName === selectedClient.name)
+                    : null;
+
+                historyBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+                historyBadge.textContent = sameClient
+                    ? `Already sent to ${sameClient.agentName}!`
+                    : `Submitted (${matches.length}x) → ${latest.agentName}`;
+
+                phoneInput.classList.remove('border-slate-300');
+                phoneInput.classList.add('border-amber-400', 'bg-amber-50/30');
+
+                const lines = matches.map(m =>
+                    `<li class="flex flex-wrap items-center justify-between gap-2 py-1 border-b last:border-b-0 border-current/10">
+                        <span><strong>${escapeHtml(m.agentName)}</strong> — Lead: <em>${escapeHtml(m.name)}</em> (${escapeHtml(m.status)})</span>
+                        <span class="font-mono text-[11px] opacity-80">${escapeHtml(m.timestamp || 'Logged')}</span>
+                    </li>`
+                ).join('');
+
+                if (sameClient) {
+                    dupAlert.className = 'mt-2.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 p-3 text-xs space-y-1.5 animate-fade-in';
+                    dupAlert.innerHTML = `
+                        <div class="flex items-center gap-1.5 font-bold text-rose-700">
+                            <span class="material-symbols-outlined text-[18px]">warning</span>
+                            <span>DUPLICATE: Already submitted to ${escapeHtml(sameClient.agentName)}!</span>
+                        </div>
+                        <ul class="pl-1">${lines}</ul>
+                    `;
+                } else {
+                    dupAlert.className = 'mt-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3 text-xs space-y-1.5 animate-fade-in';
+                    dupAlert.innerHTML = `
+                        <div class="flex items-center gap-1.5 font-bold text-amber-800">
+                            <span class="material-symbols-outlined text-[18px] text-amber-600">history</span>
+                            <span>Previous Submission Found — Already submitted to ${escapeHtml(latest.agentName)}:</span>
+                        </div>
+                        <ul class="pl-1">${lines}</ul>
+                    `;
+                }
+                dupAlert.classList.remove('hidden');
+            } else {
+                historyBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
+                historyBadge.textContent = 'No transfer found.';
+                phoneInput.classList.remove('border-amber-400', 'bg-amber-50/30');
+                phoneInput.classList.add('border-slate-300');
+                dupAlert.classList.add('hidden');
+                dupAlert.innerHTML = '';
+            }
+
+            if (raw.endsWith('0000') && raw.length >= 7) {
+                tcpaBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+                tcpaBadge.textContent = 'TCPA: Litigator Alert';
+            } else {
+                tcpaBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                tcpaBadge.textContent = 'TCPA: clean';
+            }
+
+            if (manualClick) {
+                if (matches.length > 0) {
+                    showToast(`Alert: Number already submitted to ${matches[0].agentName}!`, 'warning');
+                } else {
+                    showToast(raw.length >= 10 ? 'No previous submissions found. TCPA Clean.' : 'Enter a valid 10-digit phone number.', raw.length >= 10 ? 'success' : 'warning');
+                }
+            }
+        }
+
+        function checkDncName() {
+            const nameVal = document.getElementById('lead-name').value.trim().toLowerCase();
+            const client = rawDbCache.clients.find(c => c.id === selectedClientId);
+            const alertBadge = document.getElementById('dnc-name-alert');
+            const nameInput = document.getElementById('lead-name');
+
+            if (!client || !nameVal || !Array.isArray(client.dnc)) {
+                alertBadge.classList.add('hidden');
+                nameInput.classList.remove('border-rose-500', 'bg-rose-50/30');
+                return false;
+            }
+
+            const isDnc = client.dnc.some(d => d.toLowerCase() === nameVal);
+            if (isDnc) {
+                alertBadge.classList.remove('hidden');
+                nameInput.classList.add('border-rose-500', 'bg-rose-50/30');
+                return true;
+            } else {
+                alertBadge.classList.add('hidden');
+                nameInput.classList.remove('border-rose-500', 'bg-rose-50/30');
+                return false;
+            }
+        }
+
+        function calculateAge() {
+            const dobStr = document.getElementById('lead-dob').value.trim();
+            const ageBadge = document.getElementById('age-badge');
+            if (!dobStr) {
+                ageBadge.textContent = 'Enter DOB';
+                ageBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200';
+                return null;
+            }
+            const parsedDate = new Date(dobStr);
+            if (isNaN(parsedDate.getTime())) {
+                ageBadge.textContent = 'Check Format';
+                ageBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200';
+                return null;
+            }
+            const today = new Date();
+            let age = today.getFullYear() - parsedDate.getFullYear();
+            const m = today.getMonth() - parsedDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < parsedDate.getDate())) age--;
+
+            if (age >= 75) {
+                ageBadge.textContent = `Age: ${age} (Over 75 Limit!)`;
+                ageBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200';
+            } else {
+                ageBadge.textContent = `Age: ${age} (Eligible)`;
+                ageBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200';
+            }
+            return age;
+        }
+
+        function validateStateMatch() {
+            const selectedStateFull = document.getElementById('lead-state').value;
+            const client = rawDbCache.clients.find(c => c.id === selectedClientId);
+            const badge = document.getElementById('state-match-badge');
+            if (!client || !Array.isArray(client.states)) {
+                badge.textContent = 'No Client';
+                badge.className = 'text-[11px] font-semibold text-slate-400';
+                return;
+            }
+
+            const matches = client.states.some(st => selectedStateFull.toLowerCase().includes(st.toLowerCase()));
+            if (matches) {
+                badge.textContent = 'State Match ✓';
+                badge.className = 'text-[11px] font-semibold text-emerald-600';
+            } else {
+                badge.textContent = `Licensed: ${client.states.join(', ') || 'None'}`;
+                badge.className = 'text-[11px] font-semibold text-amber-600';
+            }
+        }
+
+        async function submitLead(statusType) {
+            const loggedAgent = getLoggedAgent();
+            if (!loggedAgent) return;
+
+            const phone = document.getElementById('lead-phone').value.trim();
+            const name = document.getElementById('lead-name').value.trim();
+            const address = document.getElementById('lead-address').value.trim();
+
+            if (!phone || !name) {
+                showToast('Please enter at least Phone Number and Full Name.', 'error');
+                return;
+            }
+
+            if (rawDbCache.clients.length === 0) {
+                showToast('No receiving clients are active. Refresh or contact admin.', 'warning');
+                return;
+            }
+
+            // Pull freshest DB state right before saving so no concurrent edits are overwritten
+            await pullFromDrive(false);
+
+            const client = rawDbCache.clients.find(c => c.id === selectedClientId) || rawDbCache.clients[0];
+            if (!client) return;
+
+            if (statusType === 'Transferred') {
+                if (checkDncName()) {
+                    showToast(`BLOCKED: "${name}" is on ${client.name}'s DNC list!`, 'error');
+                    return;
+                }
+                if (client.status === 'Paused') {
+                    showToast(`BLOCKED: ${client.name} is PAUSED. Choose another active client.`, 'error');
+                    return;
+                }
+                if (client.status === 'Cool Time') {
+                    const rem = formatRemainingSeconds(client.coolDownEndTime);
+                    showToast(`WAIT: ${client.name} is on Cool-Time (${rem} left).`, 'warning');
+                    return;
+                }
+            }
+
+            const age = calculateAge();
+            const newLead = {
+                id: 'LD-' + (1095 + rawDbCache.leads.length),
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' (' + (loggedAgent.displayName || loggedAgent.id) + ')',
+                status: statusType,
+                phone,
+                name,
+                agentId: client.id,
+                agentName: client.name,
+                submittedByAgent: loggedAgent.displayName || loggedAgent.id,
+                dob: document.getElementById('lead-dob').value.trim(),
+                age,
+                address,
+                state: document.getElementById('lead-state').value,
+                spouse: document.getElementById('lead-spouse').value,
+                autoCarrier: document.getElementById('auto-carrier').value.trim(),
+                lapses: document.getElementById('auto-lapses').value,
+                vehicle: document.getElementById('auto-vehicle').value.trim(),
+                accidents: document.getElementById('auto-accidents').value,
+                tickets: document.getElementById('auto-tickets').value,
+                homeOwner: document.getElementById('home-owner').value,
+                homeType: document.getElementById('home-type').value,
+                homeCarrier: document.getElementById('home-carrier').value.trim(),
+                claims: document.getElementById('home-claims').value,
+                rate: Number(client.ratePerLead) || 30,
+                billed: false,
+                reassignHistory: '',
+                feedbackStatus: 'Pending Review',
+                clientComments: []
+            };
+
+            rawDbCache.leads.unshift(newLead);
+
+            if (statusType === 'Transferred') {
+                client.leadsSentToday = (Number(client.leadsSentToday) || 0) + 1;
+                client.status = 'Cool Time';
+                client.coolDownEndTime = Date.now() + (Number(client.coolDownMinutes) || 2) * 60 * 1000;
+            }
+
+            setSyncIndicator('syncing', 'Submitting...');
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'adminSaveDb',
+                        db: rawDbCache,
+                        pin: DRIVE_SYNC_KEY
+                    })
+                });
+                const saved = await res.json();
+                if (saved && saved.ok) {
+                    setSyncIndicator('live', 'Connected');
+                    renderTransferUI();
+                    if (statusType === 'Transferred') {
+                        showToast(`Lead transferred to ${client.name}!`, 'success');
+                        openSummaryModal(newLead);
+                    } else if (statusType === 'Call Back') {
+                        showToast(`Call Back logged for ${name}.`, 'warning');
+                        resetLeadForm();
+                    } else {
+                        showToast(`Lead saved.`, 'info');
+                        resetLeadForm();
+                    }
+                } else {
+                    setSyncIndicator('error', 'Save Error');
+                    showToast('Failed to save lead to Google Drive.', 'error');
+                }
+            } catch (err) {
+                setSyncIndicator('error', 'Network Error');
+                showToast('Network error while submitting lead.', 'error');
+            }
+        }
+
+        function resetLeadForm() {
+            ['lead-phone', 'lead-name', 'lead-dob', 'lead-address', 'auto-carrier', 'auto-vehicle', 'home-carrier'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            document.getElementById('lead-spouse').value = 'No';
+            document.getElementById('auto-lapses').value = 'No';
+            document.getElementById('auto-accidents').value = 'No';
+            document.getElementById('auto-tickets').value = 'No';
+            document.getElementById('home-owner').value = 'Yes';
+            document.getElementById('home-type').value = 'Single Family';
+            document.getElementById('home-claims').value = 'No';
+            calculateAge();
+            checkDncName();
+            checkPhoneStatus();
+        }
+
+        function openSummaryModal(lead) {
+            document.getElementById('modal-title').textContent = `${lead.status} Summary — ${lead.name}`;
+            document.getElementById('modal-summary-text').value = `=== DAILY LEAD LOG TRANSFER SUMMARY (dailyleadlog.com) ===
+Status: ${lead.status.toUpperCase()} | ID: ${lead.id}
+Receiving Client: ${lead.agentName}
+----------------------------------------
+LEAD INFO
+Name: ${lead.name}
+Phone: ${lead.phone} (TCPA: Clean)
+DOB: ${lead.dob || 'N/A'}${lead.age ? ` (Age: ${lead.age})` : ''}
+Address: ${lead.address || 'N/A'}
+State: ${lead.state}
+Spouse: ${lead.spouse}
+----------------------------------------
+AUTO & HOME INFO
+Current Auto Carrier: ${lead.autoCarrier || 'None'}
+Any Lapses: ${lead.lapses}
+Make & Model: ${lead.vehicle || 'N/A'}
+Accidents / Tickets: ${lead.accidents} / ${lead.tickets}
+Home Owner: ${lead.homeOwner} (${lead.homeType})
+Current Home Carrier: ${lead.homeCarrier || 'None'}
+Claims (Past 3 Yrs): ${lead.claims}
+========================================`;
+            document.getElementById('summary-modal').classList.remove('hidden');
+        }
+
+        function closeSummaryModal() {
+            document.getElementById('summary-modal').classList.add('hidden');
+            resetLeadForm();
+        }
+
+        function copySummaryTextarea() {
+            const el = document.getElementById('modal-summary-text');
+            if (!el) return;
+            el.select();
+            el.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Summary copied to clipboard!', 'success');
+            } catch (e) {
+                showToast('Press Ctrl+C to copy.', 'warning');
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-navy-900 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-900',
+                warning: 'bg-amber-500 text-white border-amber-800',
+                info: 'bg-slate-800 text-white border-indigo-500'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs font-semibold animate-fade-in ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3400);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            updateAuthScreen();
+            if (getLoggedAgent()) {
+                await pullFromDrive(false);
+            }
+        });
+    </script>
+</body>
+</html>
