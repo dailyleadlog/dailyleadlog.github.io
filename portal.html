@@ -2042,7 +2042,7 @@ function checkPhoneStatus(manualClick = false) {
             const age = calculateAge();
             const newLead = {
                 id: 'LD-' + (1095 + state.leads.length),
-                timestamp: 'Just now',
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' (' + (loggedAgent.displayName || loggedAgent.id) + ')',
                 status: statusType,
                 phone,
                 name,
