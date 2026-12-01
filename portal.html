@@ -1249,10 +1249,10 @@ async function handleAdminLogin(e) {
                 dot.className = 'w-2 h-2 rounded-full';
                 label.className = 'font-bold';
                 if (status === 'live') {
-                    dot.classList.add('bg-emerald-400', 'animate-pulse');
+                    dot.classList.add('bg-emerald-400');
                     label.classList.add('text-emerald-400');
                 } else if (status === 'syncing') {
-                    dot.classList.add('bg-sky-400', 'animate-ping');
+                    dot.classList.add('bg-sky-400', 'animate-pulse');
                     label.classList.add('text-sky-300');
                 } else if (status === 'pin') {
                     dot.classList.add('bg-amber-400');
@@ -1474,15 +1474,23 @@ async function handleAdminLogin(e) {
 
             try {
                 const url = `${API_URL}?role=admin&pin=${encodeURIComponent(pin)}&_t=${Date.now()}`;
-                const res = await fetch(url, { method: 'GET', signal: controller ? controller.signal : undefined });
-                const data = await res.json();
+                const res = await fetch(url, {
+                    method: 'GET',
+                    redirect: 'follow',
+                    signal: controller ? controller.signal : undefined
+                });
+                const rawText = await res.text();
+                let data = null;
+                try {
+                    data = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error('Non-JSON response from Drive script');
+                }
 
                 if (data && data.ok && data.db) {
-
                     const nextNormalized = normalizeDbPayload(data.db);
                     const todayKey = getTodayDateKey();
 
-                    // Reconcile daily counts so a stale Drive payload doesn't zero out just-sent leads
                     nextNormalized.agents.forEach(remoteAgent => {
                         const localAgent = state.agents.find(a => a.id === remoteAgent.id);
                         if (localAgent && localAgent.lastCapResetDate === todayKey && remoteAgent.lastCapResetDate === todayKey) {
@@ -1521,8 +1529,9 @@ async function handleAdminLogin(e) {
                     if (showFeedback) showToast(`Drive sync error: ${data?.error || 'Unauthorized'}`, 'error');
                 }
             } catch (err) {
-                setSyncIndicator('error', err?.name === 'AbortError' ? 'Sync Timeout' : 'Sync Error');
-                if (showFeedback) showToast('Failed to pull from Google Drive.', 'warning');
+                const isAbort = err?.name === 'AbortError';
+                setSyncIndicator('error', isAbort ? 'Sync Timeout' : 'Sync Error');
+                if (showFeedback) showToast(isAbort ? 'Drive sync timed out.' : 'Failed to pull from Google Drive.', 'warning');
             } finally {
                 if (timeoutId) clearTimeout(timeoutId);
                 isSyncingDrive = false;
