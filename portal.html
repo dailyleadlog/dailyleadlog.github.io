@@ -1200,6 +1200,36 @@ async function handleAdminLogin(e) {
         let currentFeedbackFilter = 'ALL';
         let isSyncingDrive = false;
 
+        function getTodayDateKey() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function ensureDailyCapReset(agentsList = state.agents) {
+            if (!Array.isArray(agentsList)) return false;
+            const todayKey = getTodayDateKey();
+            let changed = false;
+
+            agentsList.forEach(agent => {
+                if (!agent) return;
+                if (agent.lastCapResetDate !== todayKey) {
+                    agent.leadsSentToday = 0;
+                    agent.oneTimeUnlimitedToday = false;
+                    agent.lastCapResetDate = todayKey;
+                    if (agent.status === 'Paused' && agent.statusNote === 'Daily cap reached') {
+                        agent.status = 'Active';
+                        agent.statusNote = 'Ready for live transfers';
+                    }
+                    changed = true;
+                }
+            });
+
+            return changed;
+        }
+
       function getAdminPin() {
   return localStorage.getItem(ADMIN_PIN_STORAGE_KEY) || 'hzarts9876/Aa';
 }
@@ -1238,6 +1268,7 @@ async function handleAdminLogin(e) {
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && Array.isArray(parsed.agents) && Array.isArray(parsed.leads) && Array.isArray(parsed.invoices)) {
+                        ensureDailyCapReset(parsed.agents);
                         return parsed;
                     }
                 }
@@ -1287,6 +1318,7 @@ async function handleAdminLogin(e) {
                 statusNote: c.statusNote || '',
                 dailyCap: Number(c.dailyCap) || 6,
                 leadsSentToday: Number(c.leadsSentToday) || 0,
+                lastCapResetDate: c.lastCapResetDate || '',
                 oneTimeUnlimitedToday: Boolean(c.oneTimeUnlimitedToday),
                 coolDownMinutes: Number(c.coolDownMinutes) || 2,
                 coolDownEndTime: c.coolDownEndTime || null,
@@ -1294,6 +1326,8 @@ async function handleAdminLogin(e) {
                 inScheduleWindow: c.inScheduleWindow !== undefined ? Boolean(c.inScheduleWindow) : true,
                 ratePerLead: Number(c.ratePerLead) || 30
             }));
+
+            ensureDailyCapReset(normalizedAgents);
 
             const normalizedLeads = leads.map(l => {
                 const comments = Array.isArray(l.clientComments)
@@ -1440,6 +1474,7 @@ async function handleAdminLogin(e) {
                         checkDncName();
                         checkPhoneStatus();
                         validateStateMatch();
+                        await saveState(true);
                     }
                     setSyncIndicator('live', 'Live Synced');
                     if (showFeedback) showToast('Synced latest data from Google Drive.', 'success');
@@ -1482,7 +1517,7 @@ async function handleAdminLogin(e) {
         // =========================================================
         setInterval(() => {
             const now = Date.now();
-            let stateChanged = false;
+            let stateChanged = ensureDailyCapReset(state.agents);
 
             state.agents.forEach(agent => {
                 if (agent.status === 'Cool Time' && agent.coolDownEndTime) {
@@ -1556,6 +1591,9 @@ async function handleAdminLogin(e) {
         // =========================================================
         window.addEventListener('DOMContentLoaded', async () => {
             updateAdminGateUI();
+            if (ensureDailyCapReset(state.agents)) {
+                saveLocalStateOnly();
+            }
             refreshAllUI();
             calculateAge();
             checkDncName();
@@ -2033,6 +2071,7 @@ function checkPhoneStatus(manualClick = false) {
             }
 
             const agent = state.agents.find(a => a.id === state.selectedAgentId) || state.agents[0];
+            ensureDailyCapReset([agent]);
 
             if (statusType === 'Transferred') {
                 if (checkDncName()) {
@@ -2083,6 +2122,7 @@ function checkPhoneStatus(manualClick = false) {
             state.leads.unshift(newLead);
 
             if (statusType === 'Transferred') {
+                agent.lastCapResetDate = getTodayDateKey();
                 agent.leadsSentToday = (agent.leadsSentToday || 0) + 1;
                 agent.status = 'Cool Time';
                 agent.coolDownEndTime = Date.now() + (agent.coolDownMinutes || 2) * 60 * 1000;
@@ -2459,6 +2499,7 @@ function checkPhoneStatus(manualClick = false) {
                 oldAgent.leadsSentToday -= 1;
             }
 
+            newAgent.lastCapResetDate = getTodayDateKey();
             newAgent.leadsSentToday = (newAgent.leadsSentToday || 0) + 1;
             newAgent.status = 'Cool Time';
             newAgent.coolDownEndTime = Date.now() + (newAgent.coolDownMinutes || 2) * 60 * 1000;
@@ -2865,6 +2906,7 @@ function checkPhoneStatus(manualClick = false) {
                     statusNote: 'Ready for live transfers',
                     dailyCap,
                     leadsSentToday: 0,
+                    lastCapResetDate: getTodayDateKey(),
                     oneTimeUnlimitedToday: false,
                     coolDownMinutes,
                     coolDownEndTime: null,
