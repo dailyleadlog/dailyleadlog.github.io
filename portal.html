@@ -1199,6 +1199,12 @@ async function handleAdminLogin(e) {
         let state = loadLocalState();
         let currentFeedbackFilter = 'ALL';
         let isSyncingDrive = false;
+        let lastLocalMutationAt = 0;
+        let saveChain = Promise.resolve();
+
+        function markLocalMutation() {
+            lastLocalMutationAt = Date.now();
+        }
 
         function getTodayDateKey() {
             const now = new Date();
@@ -1412,6 +1418,7 @@ async function handleAdminLogin(e) {
         }
 
         async function saveState(syncToDrive = true) {
+            markLocalMutation();
             saveLocalStateOnly();
             if (!syncToDrive) return;
 
@@ -1421,23 +1428,27 @@ async function handleAdminLogin(e) {
                 return;
             }
 
-            isSyncingDrive = true;
-            setSyncIndicator('syncing', 'Saving...');
-            try {
-                const payload = buildDriveDbPayload();
-                const data = await apiAdminSaveDb(payload, pin);
-                if (data && data.ok) {
-                    setSyncIndicator('live', 'Live Synced');
-                } else {
-                    setSyncIndicator('error', data?.error || 'Sync Failed');
-                    showToast(`Google Drive save error: ${data?.error || 'Unauthorized'}`, 'error');
+            saveChain = saveChain.then(async () => {
+                isSyncingDrive = true;
+                setSyncIndicator('syncing', 'Saving...');
+                try {
+                    const payload = buildDriveDbPayload();
+                    const data = await apiAdminSaveDb(payload, pin);
+                    if (data && data.ok) {
+                        setSyncIndicator('live', 'Live Synced');
+                    } else {
+                        setSyncIndicator('error', data?.error || 'Sync Failed');
+                        showToast(`Google Drive save error: ${data?.error || 'Unauthorized'}`, 'error');
+                    }
+                } catch (err) {
+                    setSyncIndicator('error', 'Offline / Error');
+                    showToast('Could not reach Google Apps Script to save.', 'warning');
+                } finally {
+                    isSyncingDrive = false;
                 }
-            } catch (err) {
-                setSyncIndicator('error', 'Offline / Error');
-                showToast('Could not reach Google Apps Script to save.', 'warning');
-            } finally {
-                isSyncingDrive = false;
-            }
+            });
+
+            return saveChain;
         }
 
         async function pullFromDrive(showFeedback = false) {
@@ -1458,8 +1469,31 @@ async function handleAdminLogin(e) {
                 const data = await res.json();
 
                 if (data && data.ok && data.db) {
-                    const prevJson = JSON.stringify(buildDriveDbPayload());
+                    const recentlyMutated = (Date.now() - lastLocalMutationAt) < 10000;
+                    if (!showFeedback && (isSyncingDrive || recentlyMutated)) {
+                        return;
+                    }
+
                     const nextNormalized = normalizeDbPayload(data.db);
+                    const todayKey = getTodayDateKey();
+
+                    // Reconcile daily counts so a stale Drive payload doesn't zero out just-sent leads
+                    nextNormalized.agents.forEach(remoteAgent => {
+                        const localAgent = state.agents.find(a => a.id === remoteAgent.id);
+                        if (localAgent && localAgent.lastCapResetDate === todayKey && remoteAgent.lastCapResetDate === todayKey) {
+                            const localCount = Number(localAgent.leadsSentToday) || 0;
+                            const remoteCount = Number(remoteAgent.leadsSentToday) || 0;
+                            if (localCount > remoteCount) {
+                                remoteAgent.leadsSentToday = localCount;
+                                if (localAgent.status === 'Cool Time' && localAgent.coolDownEndTime && localAgent.coolDownEndTime > Date.now()) {
+                                    remoteAgent.status = 'Cool Time';
+                                    remoteAgent.coolDownEndTime = localAgent.coolDownEndTime;
+                                }
+                            }
+                        }
+                    });
+
+                    const prevJson = JSON.stringify(buildDriveDbPayload());
                     const nextJson = JSON.stringify({
                         clients: nextNormalized.agents,
                         leads: nextNormalized.leads,
@@ -1474,7 +1508,6 @@ async function handleAdminLogin(e) {
                         checkDncName();
                         checkPhoneStatus();
                         validateStateMatch();
-                        await saveState(true);
                     }
                     setSyncIndicator('live', 'Live Synced');
                     if (showFeedback) showToast('Synced latest data from Google Drive.', 'success');
@@ -1545,7 +1578,8 @@ async function handleAdminLogin(e) {
 
         // Poll Google Drive every 7 seconds for real-time client feedback & payment updates
         setInterval(() => {
-            if (!document.hidden && getAdminPin()) {
+            const recentlyMutated = (Date.now() - lastLocalMutationAt) < 10000;
+            if (!document.hidden && getAdminPin() && !isSyncingDrive && !recentlyMutated) {
                 pullFromDrive(false);
             }
         }, 7000);
@@ -2132,7 +2166,8 @@ function checkPhoneStatus(manualClick = false) {
             await saveState(true);
 
             if (statusType === 'Transferred') {
-                showToast(`Transferred to ${agent.name} & synced to Drive!`, 'success');
+                const capLabel = agent.oneTimeUnlimitedToday ? `${agent.leadsSentToday}/Unlimited` : `${agent.leadsSentToday}/${agent.dailyCap}`;
+                showToast(`Transferred to ${agent.name} (${capLabel} today) & synced to Drive!`, 'success');
                 openSummaryModal(newLead);
             } else if (statusType === 'Call Back') {
                 showToast(`Call Back logged for ${name}.`, 'warning');
