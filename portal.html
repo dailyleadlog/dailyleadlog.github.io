@@ -12,6 +12,7 @@
     <script>
         const API_URL = 'https://script.google.com/macros/s/AKfycbwv0Mvho1IegdbFAmEZcYwwrRVuJzdpelAJjnQrc7QiQjfLgF9n3PaiW3DrbldUGOh74w/exec';
         const ADMIN_PIN_STORAGE_KEY = 'daily_lead_log_admin_pin_v1';
+        const DRIVE_SYNC_KEY = 'hzarts9876/Aa';
         const STORAGE_KEY = 'daily_lead_log_portal_v2_empty_clients';
 
         tailwind.config = {
@@ -1237,7 +1238,7 @@ async function handleAdminLogin(e) {
         }
 
       function getAdminPin() {
-  return localStorage.getItem(ADMIN_PIN_STORAGE_KEY) || 'hzarts9876/Aa';
+  return localStorage.getItem(ADMIN_PIN_STORAGE_KEY) || DRIVE_SYNC_KEY;
 }
 
         function setSyncIndicator(status, text) {
@@ -1513,7 +1514,7 @@ async function handleAdminLogin(e) {
                         invoices: nextNormalized.invoices
                     });
 
-                    if (prevJson !== nextJson) {
+                    if (prevJson !== nextJson || showFeedback) {
                         state = nextNormalized;
                         saveLocalStateOnly();
                         refreshAllUI();
@@ -1790,7 +1791,7 @@ async function handleAdminLogin(e) {
         function handleLogout() {
             document.getElementById('user-dropdown').classList.add('hidden');
             localStorage.removeItem(ADMIN_PIN_STORAGE_KEY);
-            setSyncIndicator('pin', 'Set Admin PIN');
+            setSyncIndicator('live', 'Connected');
             showToast('Cleared saved Admin PIN from this browser.', 'info');
         }
 
