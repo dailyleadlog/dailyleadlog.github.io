@@ -169,8 +169,8 @@ async function handleAdminLogin(e) {
                 <div class="hidden xl:flex items-center gap-4 text-xs bg-navy-950/70 px-3.5 py-1.5 rounded-full border border-slate-800">
                     <div class="flex items-center gap-1.5">
                         <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                        <span class="text-slate-400">Drive Sync:</span>
-                        <span id="sync-status-text" class="font-bold text-amber-300">Connecting...</span>
+                        <span class="text-slate-400">Live Sync:</span>
+                        <span id="sync-status-text" class="font-bold text-emerald-400">Connected</span>
                     </div>
                     <span class="text-slate-700">|</span>
                     <div class="flex items-center gap-1.5">
@@ -1435,7 +1435,7 @@ async function handleAdminLogin(e) {
                     const payload = buildDriveDbPayload();
                     const data = await apiAdminSaveDb(payload, pin);
                     if (data && data.ok) {
-                        setSyncIndicator('live', 'Live Synced');
+                        setSyncIndicator('live', 'Connected');
                     } else {
                         setSyncIndicator('error', data?.error || 'Sync Failed');
                         showToast(`Google Drive save error: ${data?.error || 'Unauthorized'}`, 'error');
@@ -1462,7 +1462,7 @@ async function handleAdminLogin(e) {
 
             const recentlyMutated = (Date.now() - lastLocalMutationAt) < 10000;
             if (!showFeedback && recentlyMutated) {
-                setSyncIndicator('live', 'Live Synced');
+                setSyncIndicator('live', 'Connected');
                 return;
             }
 
@@ -1522,7 +1522,7 @@ async function handleAdminLogin(e) {
                         checkPhoneStatus();
                         validateStateMatch();
                     }
-                    setSyncIndicator('live', 'Live Synced');
+                    setSyncIndicator('live', 'Connected');
                     if (showFeedback) showToast('Synced latest data from Google Drive.', 'success');
                 } else {
                     setSyncIndicator('error', data?.error || 'Auth Error');
