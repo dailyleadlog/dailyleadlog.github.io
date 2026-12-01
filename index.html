@@ -577,7 +577,7 @@
                 : (rawClient?.states ? String(rawClient.states).split(',').map(s => s.trim()).filter(Boolean) : (prevClient.states || ['Texas']));
             const zips = Array.isArray(rawClient?.zips) && rawClient.zips.length
                 ? rawClient.zips
-                : (prevClient.zips || ['All Approved TX Zips']);
+                : (prevClient.zips || ['All Approved Zips']);
 
             const client = {
                 id: rawClient?.id || prevClient.id || '',
@@ -659,7 +659,7 @@
                     name: 'Daily Lead Log',
                     agency: 'Aguilar Risk & Auto Advisors',
                     states: ['Texas'],
-                    zips: ['All Approved TX Zips'],
+                    zips: ['All Approved Zips'],
                     timings: '09:00 AM - 06:00 PM CST',
                     criteriaNotes: 'Multi car Must with renter or homeowner / 12 month prior insurance / Age below 75',
                     lineStatus: 'Active',
