@@ -249,10 +249,10 @@ async function handleAdminLogin(e) {
                         <span>Transfer Lead</span>
                     </button>
 
-                    <button onclick="switchTab('clients')" id="nav-clients" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-all cursor-pointer">
+                    <button onclick="switchTab('clients')" id="nav-clients" class="nav-tab shrink-0 flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-[17px]">groups</span>
                         <span>Clients Status</span>
-                        <span id="badge-clients-status" class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0 Act • 0 Cool • 0 Paused</span>
+                        <span id="badge-clients-status" class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">0 Act • 0 Cool • 0 Paused</span>
                     </button>
 
                     <button onclick="switchTab('sent')" id="nav-sent" class="nav-tab shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-all cursor-pointer">
@@ -1460,19 +1460,24 @@ async function handleAdminLogin(e) {
             }
             if (isSyncingDrive) return;
 
+            const recentlyMutated = (Date.now() - lastLocalMutationAt) < 10000;
+            if (!showFeedback && recentlyMutated) {
+                setSyncIndicator('live', 'Live Synced');
+                return;
+            }
+
             isSyncingDrive = true;
-            if (showFeedback) setSyncIndicator('syncing', 'Pulling...');
+            setSyncIndicator('syncing', showFeedback ? 'Pulling...' : 'Syncing...');
+
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
 
             try {
                 const url = `${API_URL}?role=admin&pin=${encodeURIComponent(pin)}&_t=${Date.now()}`;
-                const res = await fetch(url, { method: 'GET' });
+                const res = await fetch(url, { method: 'GET', signal: controller ? controller.signal : undefined });
                 const data = await res.json();
 
                 if (data && data.ok && data.db) {
-                    const recentlyMutated = (Date.now() - lastLocalMutationAt) < 10000;
-                    if (!showFeedback && (isSyncingDrive || recentlyMutated)) {
-                        return;
-                    }
 
                     const nextNormalized = normalizeDbPayload(data.db);
                     const todayKey = getTodayDateKey();
@@ -1516,9 +1521,10 @@ async function handleAdminLogin(e) {
                     if (showFeedback) showToast(`Drive sync error: ${data?.error || 'Unauthorized'}`, 'error');
                 }
             } catch (err) {
-                setSyncIndicator('error', 'Sync Error');
+                setSyncIndicator('error', err?.name === 'AbortError' ? 'Sync Timeout' : 'Sync Error');
                 if (showFeedback) showToast('Failed to pull from Google Drive.', 'warning');
             } finally {
+                if (timeoutId) clearTimeout(timeoutId);
                 isSyncingDrive = false;
             }
         }
@@ -1635,6 +1641,7 @@ async function handleAdminLogin(e) {
             validateStateMatch();
 
             if (getAdminPin()) {
+                setSyncIndicator('syncing', 'Syncing...');
                 await pullFromDrive(false);
             } else {
                 setSyncIndicator('pin', 'Set Admin PIN');
