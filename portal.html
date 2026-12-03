@@ -13,7 +13,8 @@
         const API_URL = 'https://script.google.com/macros/s/AKfycbwv0Mvho1IegdbFAmEZcYwwrRVuJzdpelAJjnQrc7QiQjfLgF9n3PaiW3DrbldUGOh74w/exec';
         const ADMIN_PIN_STORAGE_KEY = 'daily_lead_log_admin_pin_v1';
         const DRIVE_SYNC_KEY = 'hzarts9876/Aa';
-        const STORAGE_KEY = 'daily_lead_log_portal_v2_empty_clients';
+        const STORAGE_KEY = 'daily_lead_log_portal_v3_delete_notice';
+        const DEFAULT_CLIENT_DELETE_NOTICE = 'This lead deleted from admin because this client didnt get quote completely';
 
         tailwind.config = {
             theme: {
@@ -30,47 +31,59 @@
                     }
                 }
             }
+        };
+
+        const ADMIN_LOGIN_ID = 'admin';
+        const ADMIN_PASS_DEFAULT = 'hzarts9876/Aa';
+        const ADMIN_SESSION_KEY = 'daily_lead_log_admin_logged_in_v1';
+        const ADMIN_ID_STORAGE_KEY = 'daily_lead_log_admin_id_v1';
+
+        function isAdminAuthenticated() {
+            return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1' && Boolean(getAdminPin());
         }
 
-        const ADMIN_LOGIN_ID = 'admin'; // Change to whatever Login ID you prefer (e.g. 'zaeem' or 'hzarts')
-const ADMIN_PASS_DEFAULT = 'hzarts9876/Aa';
-const ADMIN_SESSION_KEY = 'daily_lead_log_admin_logged_in_v1';
-const ADMIN_ID_STORAGE_KEY = 'daily_lead_log_admin_id_v1';
+        function updateAdminGateUI() {
+            const gate = document.getElementById('admin-login-gate');
+            if (!gate) return;
+            if (isAdminAuthenticated()) {
+                gate.classList.add('hidden');
+            } else {
+                gate.classList.remove('hidden');
+            }
+        }
 
-function isAdminAuthenticated() {
-    return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1' && Boolean(getAdminPin());
-}
+        function quickFillDemoAdmin() {
+            document.getElementById('admin-login-id').value = ADMIN_LOGIN_ID;
+            document.getElementById('admin-login-password').value = ADMIN_PASS_DEFAULT;
+        }
 
-function updateAdminGateUI() {
-    const gate = document.getElementById('admin-login-gate');
-    if (!gate) return;
-    if (isAdminAuthenticated()) {
-        gate.classList.add('hidden');
-    } else {
-        gate.classList.remove('hidden');
-    }
-}
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const enteredId = document.getElementById('admin-login-id').value.trim().toLowerCase();
+            const enteredPass = document.getElementById('admin-login-password').value;
+            const errorBox = document.getElementById('admin-login-error');
 
-async function handleAdminLogin(e) {
-    e.preventDefault();
-    const enteredId = document.getElementById('admin-login-id').value.trim().toLowerCase();
-    const enteredPass = document.getElementById('admin-login-password').value;
-    const errorBox = document.getElementById('admin-login-error');
+            const validIds = [ADMIN_LOGIN_ID.toLowerCase(), 'admin@dailyleadlog.com', 'hzarts9876'];
+            if (!validIds.includes(enteredId) || enteredPass !== ADMIN_PASS_DEFAULT) {
+                errorBox.classList.remove('hidden');
+                return;
+            }
 
-    const validIds = [ADMIN_LOGIN_ID.toLowerCase(), 'admin@dailyleadlog.com', 'hzarts9876'];
-    if (!validIds.includes(enteredId) || enteredPass !== ADMIN_PASS_DEFAULT) {
-        errorBox.classList.remove('hidden');
-        return;
-    }
+            errorBox.classList.add('hidden');
+            sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+            localStorage.setItem(ADMIN_ID_STORAGE_KEY, enteredId);
+            localStorage.setItem(ADMIN_PIN_STORAGE_KEY, enteredPass);
 
-    errorBox.classList.add('hidden');
-    sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-    localStorage.setItem(ADMIN_ID_STORAGE_KEY, enteredId);
-    localStorage.setItem(ADMIN_PIN_STORAGE_KEY, enteredPass);
+            updateAdminGateUI();
 
-    updateAdminGateUI();
-    await pullFromDrive(true);
-}
+            // Seed sample test data automatically if workspace is empty so user can test immediately
+            if ((!Array.isArray(state.agents) || state.agents.length === 0) && (!Array.isArray(state.leads) || state.leads.length === 0)) {
+                seedTestWorkspaceData(false);
+            }
+
+            await pullFromDrive(true);
+            refreshAllUI();
+        }
     </script>
     <style>
         body {
@@ -116,43 +129,47 @@ async function handleAdminLogin(e) {
 <body class="min-h-screen flex flex-col bg-slate-100 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
     <!-- ========================================================= -->
-<!-- ADMIN LOGIN GATE (LOGIN ID + PASSWORD)                    -->
-<!-- ========================================================= -->
-<div id="admin-login-gate" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden animate-fade-in">
-        <div class="px-6 py-5 bg-navy-900 text-white">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">DAILY LEAD LOG • ADMIN WORKSPACE</p>
-            <h2 class="text-xl font-bold mt-1">Admin Sign In</h2>
-            <p class="text-xs text-slate-300 mt-1">Sign in with your Admin Login ID and Password to manage clients, leads, and invoices.</p>
+    <!-- ADMIN LOGIN GATE (LOGIN ID + PASSWORD)                    -->
+    <!-- ========================================================= -->
+    <div id="admin-login-gate" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden animate-fade-in">
+            <div class="px-6 py-5 bg-navy-900 text-white">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">DAILY LEAD LOG • ADMIN WORKSPACE</p>
+                <h2 class="text-xl font-bold mt-1">Admin Sign In</h2>
+                <p class="text-xs text-slate-300 mt-1">Sign in with your Admin Login ID and Password to manage clients, sent leads, deletions, and invoices.</p>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+                <div id="admin-login-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 text-xs font-semibold">
+                    Invalid Admin Login ID or Password.
+                </div>
+
+                <div>
+                    <label for="admin-login-id" class="block text-xs font-semibold text-slate-700 mb-1">Admin Login ID</label>
+                    <input type="text" id="admin-login-id" required autocomplete="username" placeholder="e.g. admin or hzarts9876" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label for="admin-login-password" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                    <input type="password" id="admin-login-password" required autocomplete="current-password" placeholder="Enter admin password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none">
+                </div>
+
+                <div class="flex items-center justify-between gap-2 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                    <span class="text-slate-600">Test Credentials: <strong class="font-mono text-slate-900">admin</strong> / <strong class="font-mono text-slate-900">hzarts9876/Aa</strong></span>
+                    <button type="button" onclick="quickFillDemoAdmin()" class="font-bold text-indigo-600 hover:underline shrink-0 cursor-pointer">Fill</button>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer">
+                    Sign In to Admin CRM
+                </button>
+            </form>
         </div>
-
-        <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
-            <div id="admin-login-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 text-xs font-semibold">
-                Invalid Admin Login ID or Password.
-            </div>
-
-            <div>
-                <label for="admin-login-id" class="block text-xs font-semibold text-slate-700 mb-1">Admin Login ID</label>
-                <input type="text" id="admin-login-id" required autocomplete="username" placeholder="e.g. admin or hzarts9876" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none">
-            </div>
-
-            <div>
-                <label for="admin-login-password" class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <input type="password" id="admin-login-password" required autocomplete="current-password" placeholder="Enter admin password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none">
-            </div>
-
-            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all cursor-pointer">
-                Sign In to Admin CRM
-            </button>
-        </form>
     </div>
-</div>
 
     <!-- ========================================================= -->
     <!-- DARK NAVY SAAS HEADER & COMPREHENSIVE NAVIGATION BAR      -->
     <!-- ========================================================= -->
     <header class="sticky top-0 z-40 bg-navy-900 text-white border-b border-slate-800 shadow-lg">
-        <!-- Main Header Row -->
         <div class="max-w-[1440px] mx-auto px-4 sm:px-6">
             <div class="flex justify-between items-center h-14">
                 <!-- Brand -->
@@ -189,10 +206,20 @@ async function handleAdminLogin(e) {
                         <span class="text-slate-400">Daily Cap:</span>
                         <span id="hdr-quick-cap" class="font-bold text-indigo-300">0 / 0</span>
                     </div>
+                    <span class="text-slate-700">|</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-slate-400">Deleted Notices:</span>
+                        <span id="hdr-quick-deleted" class="font-bold text-rose-400">0</span>
+                    </div>
                 </div>
 
-                <!-- Right Controls: Sync Now, PIN & User Dropdown -->
+                <!-- Right Controls: Load Sample Data, Sync Now, PIN & User Dropdown -->
                 <div class="flex items-center gap-2">
+                    <button onclick="seedTestWorkspaceData(true)" title="Load sample client & sent leads for instant testing" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-200 hover:text-white bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-700/70 transition-colors cursor-pointer">
+                        <span class="material-symbols-outlined text-[15px]">science</span>
+                        <span class="hidden lg:inline">Load Test Data</span>
+                    </button>
+
                     <button onclick="pullFromDrive(true)" title="Pull latest updates from Google Drive now" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-300 hover:text-white bg-slate-800/80 hover:bg-slate-800 border border-slate-700 transition-colors cursor-pointer">
                         <span class="material-symbols-outlined text-[15px]">sync</span>
                         <span class="hidden md:inline">Sync Drive</span>
@@ -209,11 +236,15 @@ async function handleAdminLogin(e) {
                             <span class="hidden sm:inline font-semibold">Verifier Desk</span>
                             <span class="material-symbols-outlined text-[16px] text-slate-400">keyboard_arrow_down</span>
                         </button>
-                        <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
+                        <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-60 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
                             <div class="px-3.5 py-2 border-b border-slate-100">
                                 <p class="text-xs font-bold text-slate-900">Lead Verifier #104</p>
                                 <p id="menu-sync-label" class="text-[11px] text-slate-500 font-medium mt-0.5">Drive sync ready</p>
                             </div>
+                            <button onclick="seedTestWorkspaceData(true); toggleUserMenu();" class="w-full text-left px-3.5 py-2 text-xs text-indigo-700 hover:bg-indigo-50 flex items-center gap-2 font-semibold">
+                                <span class="material-symbols-outlined text-[16px]">science</span>
+                                <span>Load Sample Test Data</span>
+                            </button>
                             <button onclick="openAdminPinModal(); toggleUserMenu();" class="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 font-medium">
                                 <span class="material-symbols-outlined text-[16px] text-slate-500">lock</span>
                                 <span>Set Admin PIN</span>
@@ -226,9 +257,9 @@ async function handleAdminLogin(e) {
                                 <span class="material-symbols-outlined text-[16px] text-slate-500">restart_alt</span>
                                 <span>Reset State (0 Clients)</span>
                             </button>
-                            <button onclick="handleLogout()" class="w-full text-left px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-semibold">
+                            <button onclick="handleLogout(); toggleUserMenu();" class="w-full text-left px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 flex items-center gap-2 font-semibold">
                                 <span class="material-symbols-outlined text-[16px]">logout</span>
-                                <span>Clear Saved PIN</span>
+                                <span>Lock / Sign Out</span>
                             </button>
                         </div>
                     </div>
@@ -295,7 +326,7 @@ async function handleAdminLogin(e) {
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-900">Operations Dashboard</h1>
-                    <p class="text-sm text-slate-500 mt-0.5">Live overview synced with Google Drive across client capacity, sent transfers, feedback, and billing.</p>
+                    <p class="text-sm text-slate-500 mt-0.5">Live overview synced with Google Drive across client capacity, sent transfers, admin deletions, feedback, and billing.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button onclick="switchTab('settings')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs cursor-pointer">
@@ -332,11 +363,11 @@ async function handleAdminLogin(e) {
 
                 <div onclick="switchTab('sent')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-300 transition-all cursor-pointer">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sent Forms Logged</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Sent Leads</span>
                         <span class="material-symbols-outlined text-blue-600 bg-blue-50 p-1.5 rounded-lg">edit_note</span>
                     </div>
                     <p id="dash-kpi-sent" class="text-2xl font-extrabold text-slate-900 mt-2">0</p>
-                    <p class="text-xs text-slate-500 font-medium mt-1">Click to edit or resend</p>
+                    <p id="dash-kpi-deleted-sub" class="text-xs text-rose-600 font-medium mt-1">0 deleted with client notice</p>
                 </div>
 
                 <div onclick="switchTab('feedback')" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-300 transition-all cursor-pointer">
@@ -363,9 +394,9 @@ async function handleAdminLogin(e) {
                     <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                         <h2 class="font-bold text-slate-900 text-sm flex items-center gap-2">
                             <span class="material-symbols-outlined text-indigo-600">timer</span>
-                            Live Client Availability & Cool-Time
+                            Live Client Availability & Daily Cap
                         </h2>
-                        <button onclick="switchTab('clients')" class="text-xs font-semibold text-indigo-600 hover:underline">Full View →</button>
+                        <button onclick="switchTab('clients')" class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">Full View →</button>
                     </div>
                     <div id="dash-client-snapshot" class="divide-y divide-slate-100"></div>
                 </div>
@@ -374,9 +405,9 @@ async function handleAdminLogin(e) {
                     <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                         <h2 class="font-bold text-slate-900 text-sm flex items-center gap-2">
                             <span class="material-symbols-outlined text-blue-600">history</span>
-                            Recent Sent Leads & Client Notes
+                            Recent Sent Leads & Client Notices
                         </h2>
-                        <button onclick="switchTab('sent')" class="text-xs font-semibold text-indigo-600 hover:underline">Edit / Resend →</button>
+                        <button onclick="switchTab('sent')" class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">Manage Sent →</button>
                     </div>
                     <div id="dash-recent-leads" class="divide-y divide-slate-100"></div>
                 </div>
@@ -393,6 +424,10 @@ async function handleAdminLogin(e) {
                     <p class="text-sm text-slate-500 mt-0.5">Verify prospect eligibility, check client cool-time & cap status, and transfer live to Google Drive.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <button type="button" onclick="seedTestWorkspaceData(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold transition-colors cursor-pointer">
+                        <span class="material-symbols-outlined text-[15px] text-indigo-600">science</span>
+                        <span>Load Sample Leads</span>
+                    </button>
                     <button type="button" onclick="switchTab('settings')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold transition-colors cursor-pointer">
                         <span class="material-symbols-outlined text-[15px]">person_add</span>
                         <span>Add Client in Settings</span>
@@ -404,18 +439,23 @@ async function handleAdminLogin(e) {
                 </div>
             </div>
 
-            <!-- Empty Clients Banner (Shown when 0 clients are configured) -->
+            <!-- Empty Clients Banner -->
             <div id="no-clients-banner" class="hidden rounded-2xl p-4 bg-indigo-50 border border-indigo-200 text-indigo-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     <span class="material-symbols-outlined text-indigo-600 text-[24px]">person_add</span>
                     <div>
                         <p class="text-sm font-bold">No clients added yet</p>
-                        <p class="text-xs text-indigo-800">Add your clients one by one in Settings (including portal login username & password) so they appear here and can log into <code class="font-mono">client.html</code>.</p>
+                        <p class="text-xs text-indigo-800">Add your clients in Settings or click "Load Sample Leads" to test lead transfers, cap reductions, and deletion notices.</p>
                     </div>
                 </div>
-                <button type="button" onclick="switchTab('settings')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 cursor-pointer">
-                    + Add First Client
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="seedTestWorkspaceData(true)" class="px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-xs font-semibold cursor-pointer">
+                        Load Sample Data
+                    </button>
+                    <button type="button" onclick="switchTab('settings')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+                        + Add Client
+                    </button>
+                </div>
             </div>
 
             <!-- Live Cool-Time / Paused Warning Banner -->
@@ -535,11 +575,9 @@ async function handleAdminLogin(e) {
                                             TCPA: clean
                                         </span>
                                     </div>
-                               </div>
-
-    <!-- NEW: AUTOMATIC DUPLICATE CLIENT ALERT BOX -->
-    <div id="duplicate-lead-alert" class="hidden mt-2.5 rounded-xl border p-3 text-xs"></div>
-</div>
+                                </div>
+                                <div id="duplicate-lead-alert" class="hidden mt-2.5 rounded-xl border p-3 text-xs"></div>
+                            </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
@@ -593,56 +631,56 @@ async function handleAdminLogin(e) {
                                         <span id="state-match-badge" class="text-[11px] font-semibold text-slate-400">Select Client</span>
                                     </div>
                                     <select id="lead-state" onchange="validateStateMatch()" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
-<option value="AL, Alabama">AL, Alabama</option>
-<option value="AK, Alaska">AK, Alaska</option>
-<option value="AZ, Arizona">AZ, Arizona</option>
-<option value="AR, Arkansas">AR, Arkansas</option>
-<option value="CA, California">CA, California</option>
-<option value="CO, Colorado">CO, Colorado</option>
-<option value="CT, Connecticut">CT, Connecticut</option>
-<option value="DE, Delaware">DE, Delaware</option>
-<option value="FL, Florida">FL, Florida</option>
-<option value="GA, Georgia">GA, Georgia</option>
-<option value="HI, Hawaii">HI, Hawaii</option>
-<option value="ID, Idaho">ID, Idaho</option>
-<option value="IL, Illinois">IL, Illinois</option>
-<option value="IN, Indiana">IN, Indiana</option>
-<option value="IA, Iowa">IA, Iowa</option>
-<option value="KS, Kansas">KS, Kansas</option>
-<option value="KY, Kentucky">KY, Kentucky</option>
-<option value="LA, Louisiana">LA, Louisiana</option>
-<option value="ME, Maine">ME, Maine</option>
-<option value="MD, Maryland">MD, Maryland</option>
-<option value="MA, Massachusetts">MA, Massachusetts</option>
-<option value="MI, Michigan">MI, Michigan</option>
-<option value="MN, Minnesota">MN, Minnesota</option>
-<option value="MS, Mississippi">MS, Mississippi</option>
-<option value="MO, Missouri">MO, Missouri</option>
-<option value="MT, Montana">MT, Montana</option>
-<option value="NE, Nebraska">NE, Nebraska</option>
-<option value="NV, Nevada">NV, Nevada</option>
-<option value="NH, New Hampshire">NH, New Hampshire</option>
-<option value="NJ, New Jersey">NJ, New Jersey</option>
-<option value="NM, New Mexico">NM, New Mexico</option>
-<option value="NY, New York">NY, New York</option>
-<option value="NC, North Carolina">NC, North Carolina</option>
-<option value="ND, North Dakota">ND, North Dakota</option>
-<option value="OH, Ohio">OH, Ohio</option>
-<option value="OK, Oklahoma">OK, Oklahoma</option>
-<option value="OR, Oregon">OR, Oregon</option>
-<option value="PA, Pennsylvania">PA, Pennsylvania</option>
-<option value="RI, Rhode Island">RI, Rhode Island</option>
-<option value="SC, South Carolina">SC, South Carolina</option>
-<option value="SD, South Dakota">SD, South Dakota</option>
-<option value="TN, Tennessee">TN, Tennessee</option>
-<option value="TX, Texas" selected>TX, Texas</option>
-<option value="UT, Utah">UT, Utah</option>
-<option value="VT, Vermont">VT, Vermont</option>
-<option value="VA, Virginia">VA, Virginia</option>
-<option value="WA, Washington">WA, Washington</option>
-<option value="WV, West Virginia">WV, West Virginia</option>
-<option value="WI, Wisconsin">WI, Wisconsin</option>
-<option value="WY, Wyoming">WY, Wyoming</option>
+                                        <option value="AL, Alabama">AL, Alabama</option>
+                                        <option value="AK, Alaska">AK, Alaska</option>
+                                        <option value="AZ, Arizona">AZ, Arizona</option>
+                                        <option value="AR, Arkansas">AR, Arkansas</option>
+                                        <option value="CA, California">CA, California</option>
+                                        <option value="CO, Colorado">CO, Colorado</option>
+                                        <option value="CT, Connecticut">CT, Connecticut</option>
+                                        <option value="DE, Delaware">DE, Delaware</option>
+                                        <option value="FL, Florida">FL, Florida</option>
+                                        <option value="GA, Georgia">GA, Georgia</option>
+                                        <option value="HI, Hawaii">HI, Hawaii</option>
+                                        <option value="ID, Idaho">ID, Idaho</option>
+                                        <option value="IL, Illinois">IL, Illinois</option>
+                                        <option value="IN, Indiana">IN, Indiana</option>
+                                        <option value="IA, Iowa">IA, Iowa</option>
+                                        <option value="KS, Kansas">KS, Kansas</option>
+                                        <option value="KY, Kentucky">KY, Kentucky</option>
+                                        <option value="LA, Louisiana">LA, Louisiana</option>
+                                        <option value="ME, Maine">ME, Maine</option>
+                                        <option value="MD, Maryland">MD, Maryland</option>
+                                        <option value="MA, Massachusetts">MA, Massachusetts</option>
+                                        <option value="MI, Michigan">MI, Michigan</option>
+                                        <option value="MN, Minnesota">MN, Minnesota</option>
+                                        <option value="MS, Mississippi">MS, Mississippi</option>
+                                        <option value="MO, Missouri">MO, Missouri</option>
+                                        <option value="MT, Montana">MT, Montana</option>
+                                        <option value="NE, Nebraska">NE, Nebraska</option>
+                                        <option value="NV, Nevada">NV, Nevada</option>
+                                        <option value="NH, New Hampshire">NH, New Hampshire</option>
+                                        <option value="NJ, New Jersey">NJ, New Jersey</option>
+                                        <option value="NM, New Mexico">NM, New Mexico</option>
+                                        <option value="NY, New York">NY, New York</option>
+                                        <option value="NC, North Carolina">NC, North Carolina</option>
+                                        <option value="ND, North Dakota">ND, North Dakota</option>
+                                        <option value="OH, Ohio">OH, Ohio</option>
+                                        <option value="OK, Oklahoma">OK, Oklahoma</option>
+                                        <option value="OR, Oregon">OR, Oregon</option>
+                                        <option value="PA, Pennsylvania">PA, Pennsylvania</option>
+                                        <option value="RI, Rhode Island">RI, Rhode Island</option>
+                                        <option value="SC, South Carolina">SC, South Carolina</option>
+                                        <option value="SD, South Dakota">SD, South Dakota</option>
+                                        <option value="TN, Tennessee">TN, Tennessee</option>
+                                        <option value="TX, Texas" selected>TX, Texas</option>
+                                        <option value="UT, Utah">UT, Utah</option>
+                                        <option value="VT, Vermont">VT, Vermont</option>
+                                        <option value="VA, Virginia">VA, Virginia</option>
+                                        <option value="WA, Washington">WA, Washington</option>
+                                        <option value="WV, West Virginia">WV, West Virginia</option>
+                                        <option value="WI, Wisconsin">WI, Wisconsin</option>
+                                        <option value="WY, Wyoming">WY, Wyoming</option>
                                     </select>
                                 </div>
                             </div>
@@ -767,7 +805,7 @@ async function handleAdminLogin(e) {
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-slate-900">Clients Status & Cool-Time Monitor</h1>
-                    <p class="text-sm text-slate-500 mt-0.5">Track active clients, paused caps, operating schedules, and mandatory cool-down timers between transfers.</p>
+                    <p class="text-sm text-slate-500 mt-0.5">Track active clients, daily caps (automatically decremented by -1 when a sent lead is deleted), and cool-down timers.</p>
                 </div>
                 <button onclick="switchTab('settings')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm self-start cursor-pointer">
                     <span class="material-symbols-outlined text-[16px]">person_add</span>
@@ -809,15 +847,15 @@ async function handleAdminLogin(e) {
         </section>
 
         <!-- ========================================================= -->
-        <!-- TAB 4: SENT LEADS — EDIT & RESEND                         -->
+        <!-- TAB 4: SENT LEADS — EDIT, RESEND & DELETE WITH CAP -1     -->
         <!-- ========================================================= -->
         <section id="view-sent" class="hidden animate-fade-in space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Sent Leads — Edit & Resend</h1>
-                    <p class="text-sm text-slate-500 mt-0.5">Edit any form already submitted to a client, or reassign & resend to another active client.</p>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Sent Leads — Edit, Resend & Delete</h1>
+                    <p class="text-sm text-slate-500 mt-0.5">Edit sent forms, reassign to another client, or delete a lead to automatically subtract 1 from the client's daily cap and post the client notice.</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <div class="relative">
                         <span class="material-symbols-outlined text-slate-400 text-[18px] absolute left-3 top-1/2 -translate-y-1/2">search</span>
                         <input type="text" id="sent-search" oninput="renderSentLeadsTable()" placeholder="Search lead, phone, client..." class="pl-9 pr-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:border-indigo-500 focus:outline-none">
@@ -825,7 +863,12 @@ async function handleAdminLogin(e) {
                 </div>
             </div>
 
+            <!-- Active Sent Leads Table -->
             <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Active Sent Leads</span>
+                    <span id="sent-active-badge" class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">0 Active</span>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
@@ -835,23 +878,35 @@ async function handleAdminLogin(e) {
                                 <th class="py-3.5 px-4">Sent To Client</th>
                                 <th class="py-3.5 px-4">Policy Summary</th>
                                 <th class="py-3.5 px-4">Status & Rate</th>
-                                <th class="py-3.5 px-4 text-right">Edit / Resend Actions</th>
+                                <th class="py-3.5 px-4 text-right">Edit / Resend / Delete</th>
                             </tr>
                         </thead>
                         <tbody id="sent-leads-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
                     </table>
                 </div>
             </div>
+
+            <!-- Deleted Sent Leads & Client Notice Log -->
+            <div class="bg-white rounded-2xl border border-rose-200 shadow-2xs overflow-hidden">
+                <div class="px-5 py-3.5 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-rose-600">delete_sweep</span>
+                        <h2 class="text-sm font-bold text-rose-950">Deleted Sent Leads & Client Notice History</h2>
+                    </div>
+                    <span id="sent-deleted-badge" class="text-xs font-bold text-rose-700 bg-rose-100 border border-rose-200 px-2.5 py-0.5 rounded-full">0 Deleted (-0 Cap)</span>
+                </div>
+                <div id="sent-deleted-notices-list" class="divide-y divide-rose-100"></div>
+            </div>
         </section>
 
         <!-- ========================================================= -->
-        <!-- TAB 5: CLIENT FEEDBACK & COMMENTS                         -->
+        <!-- TAB 5: CLIENT FEEDBACK & ADMIN DELETION NOTICES           -->
         <!-- ========================================================= -->
         <section id="view-feedback" class="hidden animate-fade-in space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Client Feedback & Lead Comments</h1>
-                    <p class="text-sm text-slate-500 mt-0.5">Review client comments on sent leads, track bound policies, and resolve replacement requests.</p>
+                    <h1 class="text-2xl font-bold tracking-tight text-slate-900">Client Feedback & Admin Lead Notices</h1>
+                    <p class="text-sm text-slate-500 mt-0.5">Client-facing lead status, comments, and admin deletion notices when a lead is removed and subtracted from daily cap.</p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -860,6 +915,18 @@ async function handleAdminLogin(e) {
                     <button onclick="setFeedbackFilter('Pending Review')" id="fb-filter-Pending Review" class="fb-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Pending Review</button>
                     <button onclick="setFeedbackFilter('Disputed / Replacement')" id="fb-filter-Disputed / Replacement" class="fb-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">Disputed / Replacement</button>
                 </div>
+            </div>
+
+            <!-- Dedicated Client Notice Panel for Admin-Deleted Leads -->
+            <div class="bg-white rounded-2xl border border-rose-200 shadow-2xs overflow-hidden">
+                <div class="px-5 py-3.5 bg-rose-50 border-b border-rose-200 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-rose-600">campaign</span>
+                        <h2 class="text-sm font-bold text-rose-950">Client Notice Board — Leads Deleted by Admin (-1 Daily Cap Applied)</h2>
+                    </div>
+                    <span id="feedback-deleted-count" class="text-xs font-bold text-rose-700 bg-white border border-rose-200 px-2.5 py-0.5 rounded-full">0 Notices</span>
+                </div>
+                <div id="client-deleted-notices-panel" class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
             </div>
 
             <div id="feedback-cards-list" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
@@ -934,7 +1001,6 @@ async function handleAdminLogin(e) {
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <!-- Add / Edit Client Form -->
                 <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
                     <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                         <h2 id="settings-form-title" class="font-bold text-slate-900 text-base">Add New Client Account</h2>
@@ -1012,7 +1078,6 @@ async function handleAdminLogin(e) {
                     </form>
                 </div>
 
-                <!-- Configured Clients List -->
                 <div class="lg:col-span-7 space-y-4" id="settings-agent-list"></div>
             </div>
         </section>
@@ -1028,7 +1093,7 @@ async function handleAdminLogin(e) {
                 <span>•</span>
                 <span>Google Drive Live Sync</span>
                 <span>•</span>
-                <span>Cool-Time Guard Active</span>
+                <span>Auto Cap -1 on Lead Deletion</span>
             </div>
         </div>
     </footer>
@@ -1177,7 +1242,53 @@ async function handleAdminLogin(e) {
     </div>
 
     <!-- ========================================================= -->
-    <!-- MODAL 4: INVOICE DETAILS / GENERATE INVOICE               -->
+    <!-- MODAL 4: CONFIRM DELETE SENT LEAD (CAP -1 + CLIENT NOTICE)  -->
+    <!-- ========================================================= -->
+    <div id="delete-lead-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full border border-rose-200 shadow-2xl overflow-hidden animate-fade-in">
+            <div class="px-5 py-4 bg-rose-950 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-rose-400">delete_forever</span>
+                    <h3 class="font-bold text-base">Delete Sent Lead & Subtract 1 From Daily Cap</h3>
+                </div>
+                <button onclick="closeModal('delete-lead-modal')" class="text-rose-200 hover:text-white cursor-pointer">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+
+            <form onsubmit="confirmDeleteSentLead(event)" class="p-5 space-y-4">
+                <input type="hidden" id="delete-lead-id">
+
+                <div class="p-3.5 rounded-xl bg-rose-50/80 border border-rose-200 text-xs space-y-1">
+                    <p id="delete-modal-lead-info" class="font-bold text-slate-900 text-sm">Lead Name</p>
+                    <p id="delete-modal-client-cap-preview" class="font-semibold text-rose-700 mt-1">Client Cap Impact: —</p>
+                </div>
+
+                <div>
+                    <label for="delete-client-notice-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Message Shown to Client <span class="text-rose-500">*</span>
+                    </label>
+                    <textarea id="delete-client-notice-input" rows="2" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-900 focus:border-rose-500 focus:outline-none"></textarea>
+                    <button type="button" onclick="resetDefaultDeleteNotice()" class="mt-1.5 text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer">
+                        Restore exact default message: "This lead deleted from admin because this client didnt get quote completely"
+                    </button>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('delete-lead-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">delete</span>
+                        <span>Delete Lead & Subtract 1 Cap</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 5: INVOICE DETAILS / GENERATE INVOICE               -->
     <!-- ========================================================= -->
     <div id="invoice-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden animate-fade-in">
@@ -1192,50 +1303,7 @@ async function handleAdminLogin(e) {
     </div>
 
     <!-- ========================================================= -->
-    <!-- MODAL 4B: DELETE SENT LEAD CONFIRMATION                   -->
-    <!-- ========================================================= -->
-    <div id="delete-lead-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden animate-fade-in">
-            <div class="px-5 py-4 bg-rose-900 text-white flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-rose-300">delete_forever</span>
-                    <h3 class="font-bold text-base">Delete Sent Lead & Deduct Daily Cap</h3>
-                </div>
-                <button onclick="closeModal('delete-lead-modal')" class="text-rose-200 hover:text-white cursor-pointer">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-            <form onsubmit="confirmDeleteSentLead(event)" class="p-5 space-y-4">
-                <input type="hidden" id="delete-lead-id">
-                <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs space-y-1">
-                    <p class="font-bold text-slate-900 text-sm" id="delete-lead-title">Lead Name</p>
-                    <p class="text-slate-700" id="delete-lead-client-info">Client: —</p>
-                    <p class="text-rose-700 font-semibold mt-1" id="delete-lead-cap-preview">Daily Cap Impact: -1 lead automatically</p>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Notice Shown to Client in Client Portal</label>
-                    <textarea id="delete-lead-reason" rows="2" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-medium text-slate-800 focus:border-rose-500 focus:outline-none">This lead deleted from admin because this client didnt get quote completely</textarea>
-                </div>
-
-                <div class="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                    <span class="material-symbols-outlined text-rose-600 text-[18px] shrink-0">info</span>
-                    <span>Deleting this lead will automatically subtract <strong>1 lead</strong> from the client's Daily Cap (if sent today), exclude it from unbilled invoices, and display the deletion notice to the client in their portal.</span>
-                </div>
-
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal('delete-lead-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
-                    <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm cursor-pointer">
-                        <span class="material-symbols-outlined text-[16px]">delete</span>
-                        <span>Delete Lead & Minus 1 Cap</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ========================================================= -->
-    <!-- MODAL 5: ADMIN PIN FOR GOOGLE DRIVE SYNC                  -->
+    <!-- MODAL 6: ADMIN PIN FOR GOOGLE DRIVE SYNC                  -->
     <!-- ========================================================= -->
     <div id="admin-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl overflow-hidden animate-fade-in">
@@ -1278,6 +1346,157 @@ async function handleAdminLogin(e) {
                 selectedAgentId: '',
                 agents: [],
                 leads: [],
+                deletedLeads: [],
+                invoices: []
+            };
+        }
+
+        function getSampleTestState() {
+            const todayKey = getTodayDateKey();
+            const client1 = {
+                id: 'ag-anthony-tx',
+                username: 'anthony_tx',
+                email: 'anthony@dailyleadlog.com',
+                password: 'ClientPass123!',
+                agency: 'Aguilar Insurance Agency',
+                name: 'Anthony Aguilar',
+                states: ['Texas', 'Oklahoma'],
+                notes: 'Multi-car with homeowner or renter / 12+ month prior insurance / Age below 75',
+                zips: ['78201', '78209', '75001', '73102'],
+                dnc: ['David Tom', 'Lewis Glow'],
+                status: 'Active',
+                statusNote: 'Ready for live transfers',
+                dailyCap: 6,
+                leadsSentToday: 2,
+                lastCapResetDate: todayKey,
+                oneTimeUnlimitedToday: false,
+                coolDownMinutes: 2,
+                coolDownEndTime: null,
+                timings: '09:00 AM - 06:00 PM CST',
+                inScheduleWindow: true,
+                ratePerLead: 35
+            };
+
+            const client2 = {
+                id: 'ag-sarah-fl',
+                username: 'sarah_fl',
+                email: 'sarah@dailyleadlog.com',
+                password: 'ClientPass123!',
+                agency: 'Sunshine Shield Advisors',
+                name: 'Sarah Jenkins',
+                states: ['Florida', 'Georgia'],
+                notes: 'Single family or condo / Active carrier over 6 months / No DUI in 3 years',
+                zips: ['33101', '32801', '30301'],
+                dnc: ['Benjamin Glow'],
+                status: 'Active',
+                statusNote: 'Ready for live transfers',
+                dailyCap: 5,
+                leadsSentToday: 1,
+                lastCapResetDate: todayKey,
+                oneTimeUnlimitedToday: false,
+                coolDownMinutes: 2,
+                coolDownEndTime: null,
+                timings: '09:30 AM - 06:30 PM EST',
+                inScheduleWindow: true,
+                ratePerLead: 30
+            };
+
+            return {
+                selectedAgentId: client1.id,
+                agents: [client1, client2],
+                leads: [
+                    {
+                        id: 'LD-1095',
+                        timestamp: formatSentTimestamp(),
+                        status: 'Transferred',
+                        phone: '2105550148',
+                        name: 'Carlos Mendez',
+                        agentId: client1.id,
+                        agentName: client1.name,
+                        dob: '04/18/1986',
+                        age: 40,
+                        address: '412 Alamo St, San Antonio, TX 78201',
+                        state: 'TX, Texas',
+                        spouse: 'Yes',
+                        autoCarrier: 'Progressive - 3 yrs',
+                        lapses: 'No',
+                        vehicle: '2021 Toyota Camry & 2019 Ford Ranger',
+                        accidents: 'No',
+                        tickets: 'No',
+                        homeOwner: 'Yes',
+                        homeType: 'Single Family',
+                        homeCarrier: 'State Farm',
+                        claims: 'No',
+                        rate: 35,
+                        billed: false,
+                        reassignHistory: '',
+                        feedbackStatus: 'Pending Review',
+                        clientComments: [
+                            {
+                                author: 'Anthony Aguilar (Client)',
+                                time: 'Just now',
+                                text: 'Reviewing quote options now.'
+                            }
+                        ]
+                    },
+                    {
+                        id: 'LD-1096',
+                        timestamp: formatSentTimestamp(),
+                        status: 'Transferred',
+                        phone: '2105550192',
+                        name: 'Hannah Brooks',
+                        agentId: client1.id,
+                        agentName: client1.name,
+                        dob: '11/09/1991',
+                        age: 35,
+                        address: '890 Broadway St, San Antonio, TX 78209',
+                        state: 'TX, Texas',
+                        spouse: 'No',
+                        autoCarrier: 'GEICO - 2 yrs',
+                        lapses: 'No',
+                        vehicle: '2020 Honda Accord',
+                        accidents: 'No',
+                        tickets: 'No',
+                        homeOwner: 'Yes',
+                        homeType: 'Single Family',
+                        homeCarrier: 'Allstate',
+                        claims: 'No',
+                        rate: 35,
+                        billed: false,
+                        reassignHistory: '',
+                        feedbackStatus: 'Pending Review',
+                        clientComments: []
+                    },
+                    {
+                        id: 'LD-1097',
+                        timestamp: formatSentTimestamp(),
+                        status: 'Transferred',
+                        phone: '3055550174',
+                        name: 'Devon Carter',
+                        agentId: client2.id,
+                        agentName: client2.name,
+                        dob: '07/22/1988',
+                        age: 38,
+                        address: '150 Biscayne Blvd, Miami, FL 33101',
+                        state: 'FL, Florida',
+                        spouse: 'No',
+                        autoCarrier: 'USAA - 5 yrs',
+                        lapses: 'No',
+                        vehicle: '2022 Subaru Outback',
+                        accidents: 'No',
+                        tickets: 'No',
+                        homeOwner: 'Yes',
+                        homeType: 'Condo',
+                        homeCarrier: 'Citizens',
+                        claims: 'No',
+                        rate: 30,
+                        billed: false,
+                        reassignHistory: '',
+                        feedbackStatus: 'Accepted / Bound',
+                        clientComments: []
+                    }
+                ],
+                deletedLeads: [],
                 invoices: []
             };
         }
@@ -1322,9 +1541,9 @@ async function handleAdminLogin(e) {
             return changed;
         }
 
-      function getAdminPin() {
-  return localStorage.getItem(ADMIN_PIN_STORAGE_KEY) || DRIVE_SYNC_KEY;
-}
+        function getAdminPin() {
+            return localStorage.getItem(ADMIN_PIN_STORAGE_KEY) || DRIVE_SYNC_KEY;
+        }
 
         function setSyncIndicator(status, text) {
             const dot = document.getElementById('sync-status-dot');
@@ -1361,13 +1580,14 @@ async function handleAdminLogin(e) {
                     const parsed = JSON.parse(raw);
                     if (parsed && Array.isArray(parsed.agents) && Array.isArray(parsed.leads) && Array.isArray(parsed.invoices)) {
                         ensureDailyCapReset(parsed.agents);
+                        parsed.deletedLeads = Array.isArray(parsed.deletedLeads) ? parsed.deletedLeads : [];
                         return parsed;
                     }
                 }
             } catch (e) {
                 console.warn('Could not load local state.');
             }
-            return getEmptyState();
+            return getSampleTestState();
         }
 
         function saveLocalStateOnly() {
@@ -1378,7 +1598,7 @@ async function handleAdminLogin(e) {
             }
         }
 
-                function formatSentTimestamp(date = new Date()) {
+        function formatSentTimestamp(date = new Date()) {
             return date.toLocaleString([], {
                 month: 'short',
                 day: '2-digit',
@@ -1388,11 +1608,11 @@ async function handleAdminLogin(e) {
             });
         }
 
-        // Normalize records so index.html and client.html share identical structures
         function normalizeDbPayload(rawDb) {
             const src = rawDb || {};
             const clients = Array.isArray(src.clients) ? src.clients : (Array.isArray(src.agents) ? src.agents : []);
             const leads = Array.isArray(src.leads) ? src.leads : [];
+            const deletedLeads = Array.isArray(src.deletedLeads) ? src.deletedLeads : [];
             const invoices = Array.isArray(src.invoices) ? src.invoices : [];
 
             const normalizedAgents = clients.map(c => ({
@@ -1409,7 +1629,7 @@ async function handleAdminLogin(e) {
                 status: c.status || 'Active',
                 statusNote: c.statusNote || '',
                 dailyCap: Number(c.dailyCap) || 6,
-                leadsSentToday: Number(c.leadsSentToday) || 0,
+                leadsSentToday: Math.max(0, Number(c.leadsSentToday) || 0),
                 lastCapResetDate: c.lastCapResetDate || '',
                 oneTimeUnlimitedToday: Boolean(c.oneTimeUnlimitedToday),
                 coolDownMinutes: Number(c.coolDownMinutes) || 2,
@@ -1421,7 +1641,7 @@ async function handleAdminLogin(e) {
 
             ensureDailyCapReset(normalizedAgents);
 
-            const normalizedLeads = leads.map(l => {
+            const normalizeLeadObj = (l) => {
                 const comments = Array.isArray(l.clientComments)
                     ? l.clientComments
                     : (Array.isArray(l.comments) ? l.comments : []);
@@ -1449,15 +1669,22 @@ async function handleAdminLogin(e) {
                     claims: l.claims || l.claims3Yr || 'No',
                     rate: Number(l.rate) || 30,
                     billed: Boolean(l.billed),
-                    sentDateKey: l.sentDateKey || '',
-                    deletedByAdmin: Boolean(l.deletedByAdmin),
-                    deletedAt: l.deletedAt || null,
-                    deletionNotice: l.deletionNotice || '',
                     reassignHistory: l.reassignHistory || '',
                     feedbackStatus: l.feedbackStatus || 'Pending Review',
-                    clientComments: comments
+                    clientComments: comments,
+                    deletedByAdmin: Boolean(l.deletedByAdmin),
+                    deletedAt: l.deletedAt || null,
+                    capDeducted: Boolean(l.capDeducted),
+                    clientDeleteNotice: l.clientDeleteNotice || DEFAULT_CLIENT_DELETE_NOTICE
                 };
-            });
+            };
+
+            const normalizedLeads = leads.map(normalizeLeadObj);
+            const normalizedDeletedLeads = deletedLeads.map(d => ({
+                ...normalizeLeadObj(d),
+                deletedByAdmin: true,
+                clientDeleteNotice: d.clientDeleteNotice || DEFAULT_CLIENT_DELETE_NOTICE
+            }));
 
             const normalizedInvoices = invoices.map(inv => ({
                 id: inv.id || ('INV-' + Math.floor(100 + Math.random() * 900)),
@@ -1486,6 +1713,7 @@ async function handleAdminLogin(e) {
                 selectedAgentId: selectedId,
                 agents: normalizedAgents,
                 leads: normalizedLeads,
+                deletedLeads: normalizedDeletedLeads,
                 invoices: normalizedInvoices
             };
         }
@@ -1494,6 +1722,7 @@ async function handleAdminLogin(e) {
             return {
                 clients: state.agents,
                 leads: state.leads,
+                deletedLeads: state.deletedLeads,
                 invoices: state.invoices
             };
         }
@@ -1532,7 +1761,7 @@ async function handleAdminLogin(e) {
                     }
                 } catch (err) {
                     setSyncIndicator('error', 'Offline / Error');
-                    showToast('Could not reach Google Apps Script to save.', 'warning');
+                    showToast('Saved locally. Could not reach Google Drive endpoint.', 'warning');
                 } finally {
                     isSyncingDrive = false;
                 }
@@ -1579,38 +1808,27 @@ async function handleAdminLogin(e) {
 
                 if (data && data.ok && data.db) {
                     const nextNormalized = normalizeDbPayload(data.db);
-                    const todayKey = getTodayDateKey();
+                    const hasRemoteData = nextNormalized.agents.length > 0 || nextNormalized.leads.length > 0 || nextNormalized.deletedLeads.length > 0;
+                    const hasLocalData = state.agents.length > 0 || state.leads.length > 0 || state.deletedLeads.length > 0;
 
-                    nextNormalized.agents.forEach(remoteAgent => {
-                        const localAgent = state.agents.find(a => a.id === remoteAgent.id);
-                        if (localAgent && localAgent.lastCapResetDate === todayKey && remoteAgent.lastCapResetDate === todayKey) {
-                            const localCount = Number(localAgent.leadsSentToday) || 0;
-                            const remoteCount = Number(remoteAgent.leadsSentToday) || 0;
-                            if (localCount > remoteCount) {
-                                remoteAgent.leadsSentToday = localCount;
-                                if (localAgent.status === 'Cool Time' && localAgent.coolDownEndTime && localAgent.coolDownEndTime > Date.now()) {
-                                    remoteAgent.status = 'Cool Time';
-                                    remoteAgent.coolDownEndTime = localAgent.coolDownEndTime;
-                                }
-                            }
+                    if (hasRemoteData || !hasLocalData) {
+                        const prevJson = JSON.stringify(buildDriveDbPayload());
+                        const nextJson = JSON.stringify({
+                            clients: nextNormalized.agents,
+                            leads: nextNormalized.leads,
+                            deletedLeads: nextNormalized.deletedLeads,
+                            invoices: nextNormalized.invoices
+                        });
+
+                        if (prevJson !== nextJson || showFeedback) {
+                            state = nextNormalized;
+                            saveLocalStateOnly();
+                            refreshAllUI();
+                            calculateAge();
+                            checkDncName();
+                            checkPhoneStatus();
+                            validateStateMatch();
                         }
-                    });
-
-                    const prevJson = JSON.stringify(buildDriveDbPayload());
-                    const nextJson = JSON.stringify({
-                        clients: nextNormalized.agents,
-                        leads: nextNormalized.leads,
-                        invoices: nextNormalized.invoices
-                    });
-
-                    if (prevJson !== nextJson || showFeedback) {
-                        state = nextNormalized;
-                        saveLocalStateOnly();
-                        refreshAllUI();
-                        calculateAge();
-                        checkDncName();
-                        checkPhoneStatus();
-                        validateStateMatch();
                     }
                     setSyncIndicator('live', 'Connected');
                     if (showFeedback) showToast('Synced latest data from Google Drive.', 'success');
@@ -1625,6 +1843,19 @@ async function handleAdminLogin(e) {
             } finally {
                 if (timeoutId) clearTimeout(timeoutId);
                 isSyncingDrive = false;
+            }
+        }
+
+        function seedTestWorkspaceData(showMsg = true) {
+            state = getSampleTestState();
+            saveLocalStateOnly();
+            refreshAllUI();
+            calculateAge();
+            checkDncName();
+            checkPhoneStatus();
+            validateStateMatch();
+            if (showMsg) {
+                showToast('Loaded sample clients & sent leads! Go to "Sent & Edit / Resend" to test deleting a lead & subtracting 1 cap.', 'info');
             }
         }
 
@@ -1681,7 +1912,6 @@ async function handleAdminLogin(e) {
             }
         }, 1000);
 
-        // Poll Google Drive every 7 seconds for real-time client feedback & payment updates
         setInterval(() => {
             const recentlyMutated = (Date.now() - lastLocalMutationAt) < 10000;
             if (!document.hidden && getAdminPin() && !isSyncingDrive && !recentlyMutated) {
@@ -1764,9 +1994,11 @@ async function handleAdminLogin(e) {
             const coolCount = state.agents.filter(a => a.status === 'Cool Time').length;
             const pausedCount = state.agents.filter(a => a.status === 'Paused').length;
 
-            const totalSentToday = state.agents.reduce((sum, a) => sum + (a.leadsSentToday || 0), 0);
-            const totalCapToday = state.agents.reduce((sum, a) => sum + (a.dailyCap || 0), 0);
+            const totalSentToday = state.agents.reduce((sum, a) => sum + Math.max(0, Number(a.leadsSentToday) || 0), 0);
+            const totalCapToday = state.agents.reduce((sum, a) => sum + Math.max(0, Number(a.dailyCap) || 0), 0);
             const capPct = totalCapToday > 0 ? Math.min(100, Math.round((totalSentToday / totalCapToday) * 100)) : 0;
+
+            const deletedCount = (state.deletedLeads || []).length;
 
             const pendingInvoices = state.invoices.filter(i => i.status !== 'Paid' || i.confirmationStatus === 'Awaiting Confirmation');
             const unpaidOrUnconfirmedInvoices = state.invoices.filter(i => i.status !== 'Paid');
@@ -1775,24 +2007,25 @@ async function handleAdminLogin(e) {
                 .filter(i => i.status === 'Paid' && i.confirmationStatus === 'Confirmed by Daily Lead Log')
                 .reduce((sum, i) => sum + (Number(i.total) || 0), 0);
 
-            const activeLeadsList = state.leads.filter(l => !l.deletedByAdmin);
-            const disputeCount = activeLeadsList.filter(l => l.feedbackStatus === 'Disputed / Replacement').length;
+            const disputeCount = state.leads.filter(l => l.feedbackStatus === 'Disputed / Replacement').length;
 
             document.getElementById('hdr-quick-active').textContent = activeCount;
             document.getElementById('hdr-quick-cool').textContent = coolCount;
             document.getElementById('hdr-quick-cap').textContent = `${totalSentToday} / ${totalCapToday}`;
+            document.getElementById('hdr-quick-deleted').textContent = deletedCount;
 
             document.getElementById('badge-clients-status').textContent = `${activeCount} Act • ${coolCount} Cool • ${pausedCount} Paused`;
-            document.getElementById('badge-sent-count').textContent = activeLeadsList.length;
-            document.getElementById('badge-feedback-count').textContent = activeLeadsList.length;
+            document.getElementById('badge-sent-count').textContent = state.leads.length;
+            document.getElementById('badge-feedback-count').textContent = state.leads.length + deletedCount;
             document.getElementById('badge-invoices-summary').textContent = `${pendingInvoices.length} • $${pendingAmount}`;
 
             document.getElementById('dash-kpi-clients').textContent = `${activeCount} Active / ${totalClients} Total`;
             document.getElementById('dash-kpi-clients-sub').textContent = `${coolCount} Cool-Time • ${pausedCount} Paused`;
             document.getElementById('dash-kpi-cap').textContent = `${totalSentToday} / ${totalCapToday}`;
             document.getElementById('dash-kpi-cap-bar').style.width = `${capPct}%`;
-            document.getElementById('dash-kpi-sent').textContent = activeLeadsList.length;
-            document.getElementById('dash-kpi-feedback').textContent = `${activeLeadsList.length} Leads`;
+            document.getElementById('dash-kpi-sent').textContent = state.leads.length;
+            document.getElementById('dash-kpi-deleted-sub').textContent = `${deletedCount} deleted (-${deletedCount} cap notice${deletedCount === 1 ? '' : 's'})`;
+            document.getElementById('dash-kpi-feedback').textContent = `${state.leads.length} Leads`;
             document.getElementById('dash-kpi-disputes').textContent = `${disputeCount} Disputed / Replacement`;
             document.getElementById('dash-kpi-invoices').textContent = `$${pendingAmount.toFixed(2)}`;
             document.getElementById('dash-kpi-invoices-sub').textContent = `${unpaidOrUnconfirmedInvoices.length} unpaid • $${confirmedPaidTotal.toFixed(2)} confirmed`;
@@ -1820,7 +2053,7 @@ async function handleAdminLogin(e) {
                         <div class="px-5 py-3 flex items-center justify-between text-xs">
                             <div>
                                 <p class="font-bold text-slate-900">${escapeHtml(a.name)} <span class="text-slate-400 font-normal">(${escapeHtml(a.states.join(', ') || 'No State')})</span></p>
-                                <p class="text-[11px] text-slate-500 mt-0.5">Cap: <strong>${escapeHtml(capText)}</strong> • ${escapeHtml(a.timings)}</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Daily Cap: <strong>${escapeHtml(capText)}</strong> • ${escapeHtml(a.timings)}</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 ${badge}
@@ -1831,18 +2064,46 @@ async function handleAdminLogin(e) {
             }
 
             const recentLeadsContainer = document.getElementById('dash-recent-leads');
-            if (activeLeadsList.length === 0) {
+            const recentDeleted = (state.deletedLeads || []).slice(0, 2).map(d => ({
+                type: 'deleted',
+                title: `${d.name} (${d.phone}) → ${d.agentName}`,
+                subtitle: d.clientDeleteNotice || DEFAULT_CLIENT_DELETE_NOTICE,
+                badge: 'Deleted • Cap -1'
+            }));
+            const recentActive = state.leads.slice(0, 3).map(l => {
+                const lastComment = l.clientComments && l.clientComments.length ? l.clientComments[l.clientComments.length - 1].text : 'No client comment yet.';
+                return {
+                    type: 'active',
+                    id: l.id,
+                    title: `${l.name} (${l.phone}) → ${l.agentName}`,
+                    subtitle: `"${lastComment}"`,
+                    badge: l.status
+                };
+            });
+            const combinedRecent = [...recentDeleted, ...recentActive].slice(0, 4);
+
+            if (combinedRecent.length === 0) {
                 recentLeadsContainer.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No leads transferred yet.</div>`;
             } else {
-                recentLeadsContainer.innerHTML = activeLeadsList.slice(0, 4).map(l => {
-                    const lastComment = l.clientComments && l.clientComments.length ? l.clientComments[l.clientComments.length - 1].text : 'No client comment yet.';
+                recentLeadsContainer.innerHTML = combinedRecent.map(item => {
+                    if (item.type === 'deleted') {
+                        return `
+                            <div class="px-5 py-3 bg-rose-50/40 flex items-start justify-between gap-3 text-xs">
+                                <div class="space-y-0.5">
+                                    <p class="font-bold text-rose-950">${escapeHtml(item.title)}</p>
+                                    <p class="text-rose-700 font-semibold">${escapeHtml(item.subtitle)}</p>
+                                </div>
+                                <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">${escapeHtml(item.badge)}</span>
+                            </div>
+                        `;
+                    }
                     return `
                         <div class="px-5 py-3 flex items-start justify-between gap-3 text-xs">
                             <div class="space-y-0.5">
-                                <p class="font-bold text-slate-900">${escapeHtml(l.name)} <span class="font-mono text-slate-500 font-normal">(${escapeHtml(l.phone)})</span> → <span class="text-indigo-600">${escapeHtml(l.agentName)}</span></p>
-                                <p class="text-slate-500 italic line-clamp-1">"${escapeHtml(lastComment)}"</p>
+                                <p class="font-bold text-slate-900">${escapeHtml(item.title)}</p>
+                                <p class="text-slate-500 italic line-clamp-1">${escapeHtml(item.subtitle)}</p>
                             </div>
-                            <button onclick="openEditSentModal('${l.id}')" class="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer">Edit</button>
+                            <button onclick="openEditSentModal('${item.id}')" class="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer">Edit</button>
                         </div>
                     `;
                 }).join('');
@@ -1879,10 +2140,9 @@ async function handleAdminLogin(e) {
         });
 
         function handleLogout() {
-            document.getElementById('user-dropdown').classList.add('hidden');
-            localStorage.removeItem(ADMIN_PIN_STORAGE_KEY);
-            setSyncIndicator('live', 'Connected');
-            showToast('Cleared saved Admin PIN from this browser.', 'info');
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            updateAdminGateUI();
+            showToast('Signed out of Admin CRM.', 'info');
         }
 
         // =========================================================
@@ -1897,10 +2157,8 @@ async function handleAdminLogin(e) {
             leadSelect.innerHTML = '';
 
             if (state.agents.length === 0) {
-                const emptyOpt1 = new Option('No clients added yet — Add in Settings', '');
-                const emptyOpt2 = new Option('No clients added yet — Add in Settings', '');
-                infoSelect.add(emptyOpt1);
-                leadSelect.add(emptyOpt2);
+                infoSelect.add(new Option('No clients added yet — Add in Settings', ''));
+                leadSelect.add(new Option('No clients added yet — Add in Settings', ''));
                 state.selectedAgentId = '';
                 return;
             }
@@ -2032,95 +2290,91 @@ async function handleAdminLogin(e) {
                 : `<span class="text-xs text-slate-500">No restricted persons listed.</span>`;
         }
 
-function checkPhoneStatus(manualClick = false) {
-    const phoneInput = document.getElementById('lead-phone');
-    const raw = phoneInput.value.replace(/\D/g, '');
-    const historyBadge = document.getElementById('transfer-history-badge');
-    const tcpaBadge = document.getElementById('tcpa-badge');
-    const dupAlert = document.getElementById('duplicate-lead-alert');
-    const selectedAgent = state.agents.find(a => a.id === state.selectedAgentId);
+        function checkPhoneStatus(manualClick = false) {
+            const phoneInput = document.getElementById('lead-phone');
+            const raw = phoneInput.value.replace(/\D/g, '');
+            const historyBadge = document.getElementById('transfer-history-badge');
+            const tcpaBadge = document.getElementById('tcpa-badge');
+            const dupAlert = document.getElementById('duplicate-lead-alert');
+            const selectedAgent = state.agents.find(a => a.id === state.selectedAgentId);
 
-    // Find ALL previous submissions for this phone number (last 10 digits match)
-    const normalizedTarget = raw.length >= 10 ? raw.slice(-10) : raw;
-    const matches = normalizedTarget.length >= 7
-        ? state.leads.filter(l => !l.deletedByAdmin && (
-            const leadDigits = (l.phone || '').replace(/\D/g, '');
-            const normalizedLead = leadDigits.length >= 10 ? leadDigits.slice(-10) : leadDigits;
-            return normalizedLead === normalizedTarget;
-        }))
-        : [];
+            const normalizedTarget = raw.length >= 10 ? raw.slice(-10) : raw;
+            const matches = normalizedTarget.length >= 7
+                ? state.leads.filter(l => {
+                    const leadDigits = (l.phone || '').replace(/\D/g, '');
+                    const normalizedLead = leadDigits.length >= 10 ? leadDigits.slice(-10) : leadDigits;
+                    return normalizedLead === normalizedTarget;
+                })
+                : [];
 
-    if (matches.length > 0) {
-        const latest = matches[0];
-        const sameClientMatch = selectedAgent
-            ? matches.find(m => m.agentId === selectedAgent.id || m.agentName === selectedAgent.name)
-            : null;
+            if (matches.length > 0) {
+                const latest = matches[0];
+                const sameClientMatch = selectedAgent
+                    ? matches.find(m => m.agentId === selectedAgent.id || m.agentName === selectedAgent.name)
+                    : null;
 
-        // Update small pill badge
-        historyBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
-        historyBadge.textContent = sameClientMatch
-            ? `Already sent to ${sameClientMatch.agentName}!`
-            : `Submitted (${matches.length}x) → ${latest.agentName}`;
+                historyBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+                historyBadge.textContent = sameClientMatch
+                    ? `Already sent to ${sameClientMatch.agentName}!`
+                    : `Submitted (${matches.length}x) → ${latest.agentName}`;
 
-        // Highlight phone input border
-        phoneInput.classList.remove('border-slate-300');
-        phoneInput.classList.add('border-amber-400', 'bg-amber-50/30');
+                phoneInput.classList.remove('border-slate-300');
+                phoneInput.classList.add('border-amber-400', 'bg-amber-50/30');
 
-        // Build detailed alert banner
-        const historyLines = matches.map(m =>
-            `<li class="flex flex-wrap items-center justify-between gap-2 py-1 border-b last:border-b-0 border-current/10">
-                <span><strong>${escapeHtml(m.agentName)}</strong> — Lead: <em>${escapeHtml(m.name)}</em> (${escapeHtml(m.status)})</span>
-                <span class="font-mono text-[11px] opacity-80">${escapeHtml(m.timestamp || 'Logged')} • ${escapeHtml(m.id)}</span>
-            </li>`
-        ).join('');
+                const historyLines = matches.map(m =>
+                    `<li class="flex flex-wrap items-center justify-between gap-2 py-1 border-b last:border-b-0 border-current/10">
+                        <span><strong>${escapeHtml(m.agentName)}</strong> — Lead: <em>${escapeHtml(m.name)}</em> (${escapeHtml(m.status)})</span>
+                        <span class="font-mono text-[11px] opacity-80">${escapeHtml(m.timestamp || 'Logged')} • ${escapeHtml(m.id)}</span>
+                    </li>`
+                ).join('');
 
-        if (sameClientMatch) {
-            dupAlert.className = 'mt-2.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 p-3 text-xs space-y-1.5 animate-fade-in';
-            dupAlert.innerHTML = `
-                <div class="flex items-center gap-1.5 font-bold text-rose-700">
-                    <span class="material-symbols-outlined text-[18px]">warning</span>
-                    <span>DUPLICATE FOR THIS CLIENT: Already submitted to ${escapeHtml(sameClientMatch.agentName)}!</span>
-                </div>
-                <ul class="pl-1">${historyLines}</ul>
-            `;
-        } else {
-            dupAlert.className = 'mt-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3 text-xs space-y-1.5 animate-fade-in';
-            dupAlert.innerHTML = `
-                <div class="flex items-center gap-1.5 font-bold text-amber-800">
-                    <span class="material-symbols-outlined text-[18px] text-amber-600">history</span>
-                    <span>Previous Submission Found — Already submitted to ${escapeHtml(latest.agentName)}:</span>
-                </div>
-                <ul class="pl-1">${historyLines}</ul>
-            `;
+                if (sameClientMatch) {
+                    dupAlert.className = 'mt-2.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 p-3 text-xs space-y-1.5 animate-fade-in';
+                    dupAlert.innerHTML = `
+                        <div class="flex items-center gap-1.5 font-bold text-rose-700">
+                            <span class="material-symbols-outlined text-[18px]">warning</span>
+                            <span>DUPLICATE FOR THIS CLIENT: Already submitted to ${escapeHtml(sameClientMatch.agentName)}!</span>
+                        </div>
+                        <ul class="pl-1">${historyLines}</ul>
+                    `;
+                } else {
+                    dupAlert.className = 'mt-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3 text-xs space-y-1.5 animate-fade-in';
+                    dupAlert.innerHTML = `
+                        <div class="flex items-center gap-1.5 font-bold text-amber-800">
+                            <span class="material-symbols-outlined text-[18px] text-amber-600">history</span>
+                            <span>Previous Submission Found — Already submitted to ${escapeHtml(latest.agentName)}:</span>
+                        </div>
+                        <ul class="pl-1">${historyLines}</ul>
+                    `;
+                }
+                dupAlert.classList.remove('hidden');
+            } else {
+                historyBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
+                historyBadge.textContent = 'No transfer found.';
+                phoneInput.classList.remove('border-amber-400', 'bg-amber-50/30');
+                phoneInput.classList.add('border-slate-300');
+                if (dupAlert) {
+                    dupAlert.classList.add('hidden');
+                    dupAlert.innerHTML = '';
+                }
+            }
+
+            if (raw.endsWith('0000') && raw.length >= 7) {
+                tcpaBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+                tcpaBadge.textContent = 'TCPA: Litigator Alert';
+            } else {
+                tcpaBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                tcpaBadge.textContent = 'TCPA: clean';
+            }
+
+            if (manualClick) {
+                if (matches.length > 0) {
+                    showToast(`Alert: Number already submitted to ${matches[0].agentName}!`, 'warning');
+                } else {
+                    showToast(raw.length >= 10 ? 'No previous submissions found. TCPA Clean.' : 'Enter a valid 10-digit phone number.', raw.length >= 10 ? 'success' : 'warning');
+                }
+            }
         }
-        dupAlert.classList.remove('hidden');
-    } else {
-        historyBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200';
-        historyBadge.textContent = 'No transfer found.';
-        phoneInput.classList.remove('border-amber-400', 'bg-amber-50/30');
-        phoneInput.classList.add('border-slate-300');
-        if (dupAlert) {
-            dupAlert.classList.add('hidden');
-            dupAlert.innerHTML = '';
-        }
-    }
-
-    if (raw.endsWith('0000') && raw.length >= 7) {
-        tcpaBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
-        tcpaBadge.textContent = 'TCPA: Litigator Alert';
-    } else {
-        tcpaBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
-        tcpaBadge.textContent = 'TCPA: clean';
-    }
-
-    if (manualClick) {
-        if (matches.length > 0) {
-            showToast(`Alert: Number already submitted to ${matches[0].agentName}!`, 'warning');
-        } else {
-            showToast(raw.length >= 10 ? 'No previous submissions found. TCPA Clean.' : 'Enter a valid 10-digit phone number.', raw.length >= 10 ? 'success' : 'warning');
-        }
-    }
-}
 
         function checkDncName() {
             const nameVal = document.getElementById('lead-name').value.trim().toLowerCase();
@@ -2232,7 +2486,7 @@ function checkPhoneStatus(manualClick = false) {
 
             const age = calculateAge();
             const newLead = {
-                id: 'LD-' + (1095 + state.leads.length),
+                id: 'LD-' + (1095 + state.leads.length + (state.deletedLeads?.length || 0)),
                 timestamp: formatSentTimestamp(),
                 status: statusType,
                 phone,
@@ -2255,13 +2509,13 @@ function checkPhoneStatus(manualClick = false) {
                 claims: document.getElementById('home-claims').value,
                 rate: agent.ratePerLead,
                 billed: false,
-                sentDateKey: statusType === 'Transferred' ? getTodayDateKey() : '',
-                deletedByAdmin: false,
-                deletedAt: null,
-                deletionNotice: '',
                 reassignHistory: '',
                 feedbackStatus: 'Pending Review',
-                clientComments: []
+                clientComments: [],
+                deletedByAdmin: false,
+                deletedAt: null,
+                capDeducted: false,
+                clientDeleteNotice: ''
             };
 
             state.leads.unshift(newLead);
@@ -2490,11 +2744,15 @@ function checkPhoneStatus(manualClick = false) {
         }
 
         // =========================================================
-        // 6. SENT LEADS — EDIT FORM & RESEND TO ANOTHER CLIENT
+        // 6. SENT LEADS — EDIT, RESEND & DELETE (AUTO CAP -1 + NOTICE)
         // =========================================================
         function renderSentLeadsTable() {
             const tbody = document.getElementById('sent-leads-tbody');
-            if (!tbody) return;
+            const deletedList = document.getElementById('sent-deleted-notices-list');
+            const activeBadge = document.getElementById('sent-active-badge');
+            const deletedBadge = document.getElementById('sent-deleted-badge');
+            if (!tbody || !deletedList) return;
+
             const q = (document.getElementById('sent-search')?.value || '').trim().toLowerCase();
 
             const filtered = state.leads.filter(l =>
@@ -2505,48 +2763,41 @@ function checkPhoneStatus(manualClick = false) {
                 l.state.toLowerCase().includes(q)
             );
 
+            if (activeBadge) activeBadge.textContent = `${filtered.length} Active`;
+
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">No sent leads found.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = filtered.map(l => {
-                const isDeleted = Boolean(l.deletedByAdmin);
-                const statusBadge = isDeleted
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : (l.status === 'Transferred'
+                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">No active sent leads found.</td></tr>`;
+            } else {
+                tbody.innerHTML = filtered.map(l => {
+                    const statusBadge = l.status === 'Transferred'
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : (l.status === 'Call Back' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200'));
+                        : (l.status === 'Call Back' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200');
 
-                return `
-                    <tr class="${isDeleted ? 'bg-rose-50/40' : 'hover:bg-slate-50/80'} transition-colors">
-                        <td class="py-3.5 px-4">
-                            <p class="font-bold ${isDeleted ? 'text-rose-900 line-through' : 'text-slate-900'}">${escapeHtml(l.name)}</p>
-                            <p class="text-xs text-slate-400">${escapeHtml(l.id)} • ${escapeHtml(l.timestamp)}</p>
-                            ${l.reassignHistory ? `<span class="inline-block mt-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">${escapeHtml(l.reassignHistory)}</span>` : ''}
-                            ${isDeleted ? `<div class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-100/80 px-2.5 py-1 rounded-lg border border-rose-200"><span class="material-symbols-outlined text-[14px]">info</span><span>${escapeHtml(l.deletionNotice || 'This lead deleted from admin because this client didnt get quote completely')}</span></div>` : ''}
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <p class="font-mono text-xs font-bold text-slate-800">${escapeHtml(l.phone)}</p>
-                            <p class="text-xs text-slate-500">${escapeHtml(l.state)}</p>
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                                ${escapeHtml(l.agentName)}
-                            </span>
-                        </td>
-                        <td class="py-3.5 px-4 text-xs text-slate-600">
-                            <p class="font-semibold text-slate-800">${escapeHtml(l.autoCarrier || 'N/A')} • ${escapeHtml(l.vehicle || 'N/A')}</p>
-                            <p class="text-slate-400">Homeowner: ${escapeHtml(l.homeOwner)} (${escapeHtml(l.homeType)})</p>
-                        </td>
-                        <td class="py-3.5 px-4">
-                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusBadge}">${isDeleted ? 'Deleted by Admin' : escapeHtml(l.status)}</span>
-                            <p class="text-xs font-semibold text-slate-500 mt-1">${isDeleted ? 'Excluded from cap & billing' : `$${l.rate || 30} ${l.billed ? '• Billed' : '• Unbilled'}`}</p>
-                        </td>
-                        <td class="py-3.5 px-4 text-right">
-                            ${isDeleted ? `
-                                <span class="text-[11px] font-semibold text-rose-600">Removed from Client Portal</span>
-                            ` : `
+                    return `
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3.5 px-4">
+                                <p class="font-bold text-slate-900">${escapeHtml(l.name)}</p>
+                                <p class="text-xs text-slate-400">${escapeHtml(l.id)} • ${escapeHtml(l.timestamp)}</p>
+                                ${l.reassignHistory ? `<span class="inline-block mt-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">${escapeHtml(l.reassignHistory)}</span>` : ''}
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <p class="font-mono text-xs font-bold text-slate-800">${escapeHtml(l.phone)}</p>
+                                <p class="text-xs text-slate-500">${escapeHtml(l.state)}</p>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                    ${escapeHtml(l.agentName)}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-slate-600">
+                                <p class="font-semibold text-slate-800">${escapeHtml(l.autoCarrier || 'N/A')} • ${escapeHtml(l.vehicle || 'N/A')}</p>
+                                <p class="text-slate-400">Homeowner: ${escapeHtml(l.homeOwner)} (${escapeHtml(l.homeType)})</p>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusBadge}">${escapeHtml(l.status)}</span>
+                                <p class="text-xs font-semibold text-slate-500 mt-1">$${l.rate || 30} ${l.billed ? '• Billed' : '• Unbilled'}</p>
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
                                 <div class="inline-flex flex-wrap justify-end gap-1.5">
                                     <button onclick="openEditSentModal('${l.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
                                         <span class="material-symbols-outlined text-[15px]">edit</span>
@@ -2554,21 +2805,127 @@ function checkPhoneStatus(manualClick = false) {
                                     </button>
                                     <button onclick="openResendModal('${l.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-2xs cursor-pointer">
                                         <span class="material-symbols-outlined text-[15px]">forward_to_inbox</span>
-                                        <span>Resend / Reassign</span>
+                                        <span>Resend</span>
                                     </button>
-                                    <button onclick="openDeleteSentModal('${l.id}')" title="Delete Lead & Minus 1 from Client Daily Cap" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-2xs cursor-pointer">
+                                    <button onclick="openDeleteSentLeadModal('${l.id}')" title="Delete lead, subtract 1 from daily cap, and show client notice" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-2xs cursor-pointer">
                                         <span class="material-symbols-outlined text-[15px]">delete</span>
-                                        <span>Delete</span>
+                                        <span>Delete (-1 Cap)</span>
                                     </button>
                                     <button onclick="viewLeadSummary('${l.id}')" title="Copy Summary" class="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer">
                                         <span class="material-symbols-outlined text-[16px]">content_copy</span>
                                     </button>
                                 </div>
-                            `}
-                        </td>
-                    </tr>
-                `;
-            }).join('');
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            const deletedItems = state.deletedLeads || [];
+            if (deletedBadge) deletedBadge.textContent = `${deletedItems.length} Deleted (-${deletedItems.length} Cap)`;
+
+            if (deletedItems.length === 0) {
+                deletedList.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No sent leads have been deleted yet. Click <strong>Delete (-1 Cap)</strong> on any sent lead above to test automatic daily cap deduction and client notice display.</div>`;
+            } else {
+                deletedList.innerHTML = deletedItems.map(d => `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-rose-50/20">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-slate-900">${escapeHtml(d.name)}</span>
+                                <span class="font-mono text-xs text-slate-500">${escapeHtml(d.phone)}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Client: ${escapeHtml(d.agentName)}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200">${d.capDeducted ? 'Daily Cap -1 Applied' : 'Cap Unchanged'}</span>
+                            </div>
+                            <p class="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5 inline-block">
+                                Client Notice: "${escapeHtml(d.clientDeleteNotice || DEFAULT_CLIENT_DELETE_NOTICE)}"
+                            </p>
+                            <p class="text-[11px] text-slate-400">Deleted ${escapeHtml(d.deletedAt || formatSentTimestamp())} • Lead ID: ${escapeHtml(d.id)}</p>
+                        </div>
+                        <button onclick="switchTab('feedback')" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold shrink-0 cursor-pointer">
+                            View Client Notice Board →
+                        </button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function openDeleteSentLeadModal(leadId) {
+            const lead = state.leads.find(l => l.id === leadId);
+            if (!lead) return;
+
+            const agent = state.agents.find(a => a.id === lead.agentId || a.name === lead.agentName);
+            const shouldDeduct = lead.status === 'Transferred' && Boolean(agent);
+            const currentSent = agent ? Math.max(0, Number(agent.leadsSentToday) || 0) : 0;
+            const nextSent = shouldDeduct ? Math.max(0, currentSent - 1) : currentSent;
+
+            document.getElementById('delete-lead-id').value = lead.id;
+            document.getElementById('delete-modal-lead-info').textContent = `${lead.name} (${lead.phone}) • ${lead.state} • Sent to ${lead.agentName}`;
+            document.getElementById('delete-modal-client-cap-preview').textContent = agent
+                ? (shouldDeduct
+                    ? `${agent.name} Daily Cap Today: ${currentSent}/${agent.dailyCap} → ${nextSent}/${agent.dailyCap} (-1 lead automatically subtracted)`
+                    : `${agent.name} Daily Cap Today: ${currentSent}/${agent.dailyCap} (lead was not transferred)`)
+                : 'Assigned client record not found in active clients.';
+
+            document.getElementById('delete-client-notice-input').value = DEFAULT_CLIENT_DELETE_NOTICE;
+            document.getElementById('delete-lead-modal').classList.remove('hidden');
+        }
+
+        function resetDefaultDeleteNotice() {
+            document.getElementById('delete-client-notice-input').value = DEFAULT_CLIENT_DELETE_NOTICE;
+        }
+
+        async function confirmDeleteSentLead(e) {
+            e.preventDefault();
+            const leadId = document.getElementById('delete-lead-id').value;
+            const noticeText = (document.getElementById('delete-client-notice-input').value || '').trim() || DEFAULT_CLIENT_DELETE_NOTICE;
+
+            const leadIndex = state.leads.findIndex(l => l.id === leadId);
+            if (leadIndex === -1) return;
+
+            const [removedLead] = state.leads.splice(leadIndex, 1);
+            const agent = state.agents.find(a => a.id === removedLead.agentId || a.name === removedLead.agentName);
+
+            let capDeducted = false;
+            if (agent && removedLead.status === 'Transferred') {
+                const prevSent = Math.max(0, Number(agent.leadsSentToday) || 0);
+                agent.leadsSentToday = Math.max(0, prevSent - 1);
+                capDeducted = prevSent > 0;
+
+                // Unpause automatically if cap dropped below dailyCap
+                if (!agent.oneTimeUnlimitedToday && agent.status === 'Paused' && agent.leadsSentToday < agent.dailyCap) {
+                    agent.status = 'Active';
+                    agent.statusNote = 'Ready for live transfers';
+                }
+            }
+
+            if (!Array.isArray(state.deletedLeads)) state.deletedLeads = [];
+            const deletedRecord = {
+                ...removedLead,
+                status: 'Deleted by Admin',
+                deletedByAdmin: true,
+                deletedAt: formatSentTimestamp(),
+                capDeducted,
+                clientDeleteNotice: noticeText,
+                clientComments: [
+                    ...(removedLead.clientComments || []),
+                    {
+                        author: 'Admin Notice',
+                        time: formatSentTimestamp(),
+                        text: noticeText
+                    }
+                ]
+            };
+            state.deletedLeads.unshift(deletedRecord);
+
+            closeModal('delete-lead-modal');
+            refreshAllUI();
+            checkPhoneStatus();
+            await saveState(true);
+
+            showToast(
+                `Deleted ${removedLead.name}${capDeducted && agent ? ` (-1 cap for ${agent.name}: now ${agent.leadsSentToday}/${agent.dailyCap})` : ''}. Client notice posted.`,
+                'warning'
+            );
         }
 
         function openEditSentModal(leadId) {
@@ -2666,10 +3023,6 @@ function checkPhoneStatus(manualClick = false) {
             lead.agentId = newAgent.id;
             lead.agentName = newAgent.name;
             lead.rate = newAgent.ratePerLead;
-            lead.sentDateKey = getTodayDateKey();
-            lead.deletedByAdmin = false;
-            lead.deletedAt = null;
-            lead.deletionNotice = '';
             lead.timestamp = `Resent ${formatSentTimestamp()}`;
             lead.reassignHistory = `Reassigned from ${prevName} → ${newAgent.name}${note ? ` (${note})` : ''}`;
 
@@ -2680,75 +3033,8 @@ function checkPhoneStatus(manualClick = false) {
             openSummaryModal(lead);
         }
 
-
-        function openDeleteSentModal(leadId) {
-            const lead = state.leads.find(l => l.id === leadId);
-            if (!lead || lead.deletedByAdmin) return;
-
-            const agent = state.agents.find(a => a.id === lead.agentId);
-            document.getElementById('delete-lead-id').value = lead.id;
-            document.getElementById('delete-lead-title').textContent = `${lead.name} (${lead.phone}) • ${lead.id}`;
-            document.getElementById('delete-lead-client-info').textContent = `Sent to Client: ${lead.agentName} (${lead.status})`;
-            document.getElementById('delete-lead-reason').value = 'This lead deleted from admin because this client didnt get quote completely';
-
-            const capPreview = document.getElementById('delete-lead-cap-preview');
-            if (agent) {
-                ensureDailyCapReset([agent]);
-                const currentCount = Number(agent.leadsSentToday) || 0;
-                const nextCount = Math.max(0, currentCount - 1);
-                capPreview.textContent = `Daily Cap Impact for ${agent.name}: ${currentCount}/${agent.dailyCap} → ${nextCount}/${agent.dailyCap} (-1 lead automatically)`;
-            } else {
-                capPreview.textContent = 'Daily Cap Impact: -1 lead automatically';
-            }
-
-            document.getElementById('delete-lead-modal').classList.remove('hidden');
-        }
-
-        async function confirmDeleteSentLead(e) {
-            e.preventDefault();
-            const leadId = document.getElementById('delete-lead-id').value;
-            const reason = document.getElementById('delete-lead-reason').value.trim() || 'This lead deleted from admin because this client didnt get quote completely';
-
-            const lead = state.leads.find(l => l.id === leadId);
-            if (!lead || lead.deletedByAdmin) return;
-
-            const agent = state.agents.find(a => a.id === lead.agentId);
-            let capMessage = '';
-
-            if (agent) {
-                ensureDailyCapReset([agent]);
-                const todayKey = getTodayDateKey();
-                const isTodayLead = !lead.sentDateKey || lead.sentDateKey === todayKey;
-                if (isTodayLead && (Number(agent.leadsSentToday) || 0) > 0) {
-                    agent.leadsSentToday = Math.max(0, (Number(agent.leadsSentToday) || 0) - 1);
-                    if (!agent.oneTimeUnlimitedToday && agent.status === 'Paused' && agent.leadsSentToday < agent.dailyCap) {
-                        agent.status = 'Active';
-                        agent.statusNote = 'Ready for live transfers';
-                    }
-                    capMessage = ` & deducted 1 lead from ${agent.name}'s daily cap (${agent.leadsSentToday}/${agent.dailyCap})`;
-                }
-            }
-
-            lead.deletedByAdmin = true;
-            lead.status = 'Deleted by Admin';
-            lead.deletedAt = formatSentTimestamp();
-            lead.deletionNotice = reason;
-
-            if (!Array.isArray(lead.clientComments)) lead.clientComments = [];
-            lead.clientComments.push({
-                author: 'Daily Lead Log Admin',
-                time: formatSentTimestamp(),
-                text: reason
-            });
-
-            refreshAllUI();
-            await saveState(true);
-            closeModal('delete-lead-modal');
-            showToast(`Deleted lead ${lead.name}${capMessage}. Client notified!`, 'success');
-        }
-
         // =========================================================
-        // 7. CLIENT FEEDBACK & COMMENTS BAR
+        // 7. CLIENT FEEDBACK & ADMIN DELETION NOTICES BAR
         // =========================================================
         function setFeedbackFilter(filter) {
             currentFeedbackFilter = filter;
@@ -2765,15 +3051,42 @@ function checkPhoneStatus(manualClick = false) {
         }
 
         function renderFeedbackCards() {
+            const deletedPanel = document.getElementById('client-deleted-notices-panel');
+            const deletedCountBadge = document.getElementById('feedback-deleted-count');
             const container = document.getElementById('feedback-cards-list');
             if (!container) return;
 
+            const deletedItems = state.deletedLeads || [];
+            if (deletedCountBadge) deletedCountBadge.textContent = `${deletedItems.length} Notice${deletedItems.length === 1 ? '' : 's'}`;
+
+            if (deletedPanel) {
+                if (deletedItems.length === 0) {
+                    deletedPanel.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-2">No admin-deleted lead notices right now. When you delete a sent lead, the client notice appears here automatically.</div>`;
+                } else {
+                    deletedPanel.innerHTML = deletedItems.map(d => `
+                        <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-slate-900">${escapeHtml(d.name)} <span class="font-mono text-slate-500 font-normal">(${escapeHtml(d.phone)})</span></span>
+                                <span class="text-[11px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-md">${escapeHtml(d.agentName)}</span>
+                            </div>
+                            <p class="text-xs font-bold text-rose-800 bg-white border border-rose-200/90 rounded-lg px-3 py-2">
+                                ${escapeHtml(d.clientDeleteNotice || DEFAULT_CLIENT_DELETE_NOTICE)}
+                            </p>
+                            <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                <span>${d.capDeducted ? '1 lead subtracted from daily cap' : 'Cap unchanged'}</span>
+                                <span>${escapeHtml(d.deletedAt || formatSentTimestamp())}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+
             const filtered = state.leads.filter(l =>
-                !l.deletedByAdmin && (currentFeedbackFilter === 'ALL' || l.feedbackStatus === currentFeedbackFilter)
+                currentFeedbackFilter === 'ALL' || l.feedbackStatus === currentFeedbackFilter
             );
 
             if (filtered.length === 0) {
-                container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">No leads under this feedback filter.</div>`;
+                container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">No active leads under this feedback filter.</div>`;
                 return;
             }
 
@@ -2875,7 +3188,7 @@ function checkPhoneStatus(manualClick = false) {
             const overdueTotal = overdueInvs.reduce((s, i) => s + (Number(i.total) || 0), 0);
             const paidTotal = confirmedPaidInvs.reduce((s, i) => s + (Number(i.total) || 0), 0);
 
-            const unbilledLeads = state.leads.filter(l => !l.deletedByAdmin && l.status === 'Transferred' && !l.billed && l.feedbackStatus !== 'Disputed / Replacement');
+            const unbilledLeads = state.leads.filter(l => l.status === 'Transferred' && !l.billed && l.feedbackStatus !== 'Disputed / Replacement');
             const unbilledTotal = unbilledLeads.reduce((s, l) => s + (Number(l.rate) || 30), 0);
 
             document.getElementById('inv-kpi-pending').textContent = `$${pendingTotal.toFixed(2)}`;
@@ -2957,7 +3270,7 @@ function checkPhoneStatus(manualClick = false) {
         }
 
         function openGenerateInvoiceModal() {
-            const unbilledLeads = state.leads.filter(l => !l.deletedByAdmin && l.status === 'Transferred' && !l.billed && l.feedbackStatus !== 'Disputed / Replacement');
+            const unbilledLeads = state.leads.filter(l => l.status === 'Transferred' && !l.billed && l.feedbackStatus !== 'Disputed / Replacement');
             if (unbilledLeads.length === 0) {
                 showToast('All eligible transferred leads have already been invoiced.', 'info');
                 return;
@@ -2999,7 +3312,7 @@ function checkPhoneStatus(manualClick = false) {
         }
 
         async function createInvoiceForClient(agentId) {
-            const unbilled = state.leads.filter(l => !l.deletedByAdmin && l.agentId === agentId && l.status === 'Transferred' && !l.billed && l.feedbackStatus !== 'Disputed / Replacement');
+            const unbilled = state.leads.filter(l => l.agentId === agentId && l.status === 'Transferred' && !l.billed && l.feedbackStatus !== 'Disputed / Replacement');
             if (unbilled.length === 0) return;
 
             const agent = state.agents.find(a => a.id === agentId);
@@ -3012,11 +3325,11 @@ function checkPhoneStatus(manualClick = false) {
                 id: 'INV-2026-' + (100 + state.invoices.length),
                 clientId: agentId,
                 clientName: agent ? agent.name : unbilled[0].agentName,
-                period: 'Nov 26, 2026 (Daily Batch)',
+                period: 'Dec 03, 2026 (Daily Batch)',
                 leadCount: unbilled.length,
                 rate,
                 total,
-                dueDate: 'Dec 03, 2026',
+                dueDate: 'Dec 10, 2026',
                 status: 'Pending',
                 confirmationStatus: 'Not Paid Yet',
                 confirmedAt: null,
@@ -3057,7 +3370,7 @@ function checkPhoneStatus(manualClick = false) {
                             <h3 class="font-bold text-slate-900 text-base">${escapeHtml(agent.name)}</h3>
                             ${agent.agency ? `<span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600">${escapeHtml(agent.agency)}</span>` : ''}
                             ${agent.states.map(s => `<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">${escapeHtml(s)}</span>`).join('')}
-                            <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Cap: ${agent.dailyCap}/day</span>
+                            <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Cap: ${agent.leadsSentToday}/${agent.dailyCap}</span>
                             <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700">Cool: ${agent.coolDownMinutes}m</span>
                             <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">$${agent.ratePerLead}/lead</span>
                         </div>
